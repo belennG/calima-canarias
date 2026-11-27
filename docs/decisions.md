@@ -285,3 +285,41 @@ A day where the daily mean PM10 is above the threshold at N or more stations on 
 same island (see `CLAUDE.md`, Domain notes). The exact threshold and N are set when the
 detection logic is written, not fixed here. Versioned via `episodes.definition_version`
 so a later change to the rule does not silently rewrite history.
+
+**Threshold 50 ug/m3 (EU daily limit), N = ceil(50% of that island's stations), never
+below 1.** Checked against real station counts per island (1 to 22) - this keeps El
+Hierro (1 station) from being structurally unable to ever qualify.
+
+**Known limitation, found while reviewing the results:** 34 of 239 detected episodes
+touch only La Gomera, and all of them are marginal (peak 50-103 ug/m3, vs. 50-1795 ug/m3
+across every episode - the big, genuinely severe, archipelago-wide events always include
+the eastern islands too). This is not dust skipping the east - it is that La Gomera's N
+is 1 (it only has 2 stations), so a single station's local spike is enough to count,
+while Lanzarote needs 2 of 4 and Fuerteventura 3 of 5. v1 cannot tell real Saharan dust
+apart from local pollution (see the "Domain notes" refinement already planned: using
+CAMS's dust fraction). Not fixed now - documented so the Historial page's low-peak,
+single-island rows are not mistaken for a real archipelago-wide calima day.
+
+## 2026-11-27 — Forecast verification: daily means, and how a "lead time" maps to a day
+
+**Decision:** bias, MAE, POD and FAR compare CAMS against stations at **daily-mean**
+granularity, not hourly - same reasoning as nearest-vs-bilinear: a 44 km grid cell was
+never trying to predict one exact hour at one exact point, so hourly comparison would
+judge CAMS on something it never claimed to resolve. POD/FAR reuse the episode
+definition's own 50 ug/m3 threshold - one definition of "dust day" everywhere, not two.
+
+**A "24h/48h/72h lead time" is 8 forecast points, not 1:** CAMS runs once a day (00 UTC)
+with lead times every 3 hours. "The forecast for tomorrow, made today" is the 8 points
+at lead 24,27,...,45h (all the ones whose valid_time falls on that day) - averaged into
+one daily value, the same way the station side is averaged from 24 hourly readings.
+48h/72h buckets shift by one/two more days (48-69h, 72-93h).
+
+**Known limitation:** the 72h bucket only has 1 of those 8 points (lead=72 itself) in
+our data, because CAMS is only downloaded out to a 72h lead (see the CAMS gotchas
+table) - never requested 75-93h. Its daily average is a single 3-hourly reading, not an
+8-point mean like the other two buckets - noisier by construction, not a bug.
+
+**Verified against the real database, 2018-2025:** bias ranges roughly -16 to +7 ug/m3
+depending on year and lead time (CAMS mostly underpredicts, except 2024), MAE 10-20
+ug/m3, POD 0.2-0.8, FAR 0.1-0.6 - plausible numbers, no crashes or NaNs outside the
+documented all-calm edge case.

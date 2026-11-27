@@ -248,6 +248,37 @@ known limitation, not hidden in the code.
 single highest reading across the whole episode, regardless of how many islands it
 touched - that summary does not need to be per-island.
 
+## 2026-11-27 — CAMS forecasts: nearest grid cell, not bilinear
+
+**Decision:** `calima-ingest cams-forecasts` extracts each station's forecast from the
+**nearest** CAMS grid cell (0.4 degrees, ~44 km), not bilinear interpolation, confirmed
+with a real comparison rather than picked from theory alone.
+
+**The test:** compared both methods for El Hierro's station (the smallest island, closest
+to its grid cell's edge - see the diagram in the chat log) during the February 2020
+episode. On calm days the two methods were within ~1 ug/m3 of each other. On the episode's
+peak days, bilinear read **12-16% lower** than nearest every time (e.g. 25 Feb: nearest
+182.2 ug/m3, bilinear 152.3 ug/m3).
+
+**Why nearest wins for this project:** bilinear blends in the station's grid cell plus up
+to 3 neighbouring cells, weighted by distance. For a small island near a cell edge, at
+least one of those neighbours is open ocean with less dust - so bilinear systematically
+dilutes the real peak with a cell that has nothing to do with what is happening over the
+island. Nearest avoids mixing in an unrelated neighbour, at the cost of being "blocky"
+(a sharp jump at cell boundaries instead of a smooth gradient).
+
+**Known limitation, not hidden:** this is a real tradeoff, not a free win - nearest can
+also be wrong when a station sits near an edge and its nearest cell happens to undershoot.
+We are not storing bilinear in the database for now (it would double `cams_forecasts`
+and need a schema change, `(station_code, run_time, lead_time_hours, method)` as the key),
+but the comparison script is proven. Open question, to revisit when the "Precisión del
+pronóstico" page is built: compute bilinear on demand there, or commit to storing both
+methods so the choice is transparent to whoever reads the result.
+
+**Units:** confirmed the real NetCDF file carries `pm10` in kg/m3 (not ug/m3) - converted
+with `* 1_000_000_000` at ingestion time, matching what `docs/data-sources.md` already
+flagged as needing confirmation.
+
 ## Episode definition v1
 
 A day where the daily mean PM10 is above the threshold at N or more stations on the

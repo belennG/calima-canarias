@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from calima_api.database import engine
+from calima_api.episodes.detection import detect_episodes, save_episodes
 from calima_api.ingestion.altitude import fetch_elevations
 from calima_api.ingestion.measurements import measurement_files, read_measurement_file
 from calima_api.ingestion.stations import build_stations
@@ -105,6 +106,16 @@ def ingest_measurements() -> None:
             logger.info("Upserted %s (%d rows)", Path(parquet_file).name, len(rows))
 
     logger.info("Upserted %d measurement rows total from %d files", total_rows, len(files))
+
+
+@app.command("detect-episodes")
+def run_detect_episodes() -> None:
+    """Detect episodes from the measurements already loaded, and save them (see episodes/detection.py)."""
+    with Session(engine) as session:
+        episodes = detect_episodes(session)
+        saved = save_episodes(session, episodes)
+
+    logger.info("Saved %d episodes", saved)
 
 
 if __name__ == "__main__":

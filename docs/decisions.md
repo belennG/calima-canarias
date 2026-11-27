@@ -216,6 +216,38 @@ matching every known station) confirms no station was lost in the process.
 **Idempotency:** ran the command twice against the real database; the row count was
 identical both times (5,453,807).
 
+## 2026-11-27 — `episode_islands`: one episode can span several islands
+
+**Found while designing the episode-detection logic:** the original plan (see "Episode
+definition v1" below) detects island-by-island - a day qualifies when N+ stations on the
+*same* island are above the threshold. The question that came up: if the same real dust
+mass crosses from one island to another over several days (e.g. Lanzarote on days 1-3,
+then El Hierro on days 3-5, with Lanzarote already clear by day 5), is that one episode or
+two?
+
+**Decision:** one episode can affect several islands, and each island's own active date
+range within that episode can differ from the episode's overall range. Modelled as a
+separate many-to-many table, `episode_islands` (`episode_id` FK, `island`, `start_date`,
+`end_date` - natural key `(episode_id, island)`), rather than a single `island` column on
+`episodes`. A single column cannot represent "this episode touched 2 islands with
+different sub-ranges each" - a join table can, with one row per island actually affected.
+
+**What this means for the detection algorithm:** merging qualifying (island, day) cells
+into one episode is no longer "group consecutive days within one island" alone - it also
+needs to merge across islands that are geographically close enough that the same dust mass
+plausibly reached both (a connected-components problem: two qualifying island-day cells
+belong to the same episode if they are linked by same-island-consecutive-day steps or
+neighbouring-island-overlapping-day steps). "Neighbouring" is derived from the island
+centroid distances already in `ingestion/stations.py` (`ISLAND_CENTROIDS`), with a
+distance threshold, rather than a hand-written list of island pairs - this is a modelling
+simplification (we cannot track the real physical air mass), not a guarantee that two
+geographically close qualifying periods are actually the same event; documented here as a
+known limitation, not hidden in the code.
+
+**`episodes` itself is unchanged:** `peak_value`/`peak_station_code` still describe the
+single highest reading across the whole episode, regardless of how many islands it
+touched - that summary does not need to be per-island.
+
 ## Episode definition v1
 
 A day where the daily mean PM10 is above the threshold at N or more stations on the

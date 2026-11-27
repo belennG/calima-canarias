@@ -123,3 +123,14 @@ class CamsForecast(Base):
     valid_time: Mapped[datetime]
     pm10_forecast_ugm3: Mapped[float]
     dust_aod_550: Mapped[float]
+
+
+class EpisodeIsland(Base):
+    """One row per island an episode affected, with that island's own date range. (episode_id, island) is the natural key."""
+
+    __tablename__ = "episode_islands"
+
+    episode_id: Mapped[int] = mapped_column(ForeignKey("episodes.id"), primary_key=True)
+    island: Mapped[Island] = mapped_column(primary_key=True)
+    start_date: Mapped[date]
+    end_date: Mapped[date]

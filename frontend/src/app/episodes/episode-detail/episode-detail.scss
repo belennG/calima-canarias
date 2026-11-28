@@ -1,0 +1,18 @@
+:host {
+  display: block;
+}
+
+.map {
+  height: 500px; // mismo approach que en Map, ver su comentario
+}
+
+arcgis-time-bar {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.legend {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #555;
+}

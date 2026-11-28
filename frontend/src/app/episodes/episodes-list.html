@@ -10,6 +10,7 @@
         <th>Islas</th>
         <th>Pico (µg/m³)</th>
         <th>Estación del pico</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
@@ -20,6 +21,7 @@
           <td>{{ formatIslands(episode.islands) }}</td>
           <td>{{ episode.peak_value | number: '1.0-1' }}</td>
           <td>{{ episode.peak_station_code }}</td>
+          <td><a [routerLink]="['/episodio', episode.id]">Ver mapa</a></td>
         </tr>
       }
     </tbody>

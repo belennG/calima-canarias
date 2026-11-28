@@ -1,11 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EpisodesService } from './episodes.service';
 
 @Component({
   selector: 'app-episodes-list',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   templateUrl: './episodes-list.html',
   styleUrl: './episodes-list.scss',
 })

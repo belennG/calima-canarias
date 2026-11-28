@@ -323,3 +323,47 @@ table) - never requested 75-93h. Its daily average is a single 3-hourly reading,
 depending on year and lead time (CAMS mostly underpredicts, except 2024), MAE 10-20
 ug/m3, POD 0.2-0.8, FAR 0.1-0.6 - plausible numbers, no crashes or NaNs outside the
 documented all-calm edge case.
+
+## 2026-11-28 — Episode detail: Time Bar component, not the classic TimeSlider widget
+
+**Decision:** the time-lapse on the episode detail page (`/episodio/:id`) uses the
+**Time Bar** web component (`<arcgis-time-bar>`, package `@arcgis/map-components`),
+attached to our existing classic `MapView` via its `view` property - not the classic
+`TimeSlider` widget originally planned.
+
+**Why:** `TimeSlider` (`@arcgis/core/widgets/TimeSlider.js`) has been deprecated since
+SDK version 5.0, which is exactly the version already installed (`@arcgis/core@^5.2.9`).
+Esri's own docs point to the Time Bar as its replacement. The Time Bar is normally shown
+nested inside the newer `<arcgis-map>` web component, but it also exposes a standalone
+`view` property, which lets it attach to a classic, manually-created `MapView` instead -
+so this did not require rewriting `map.ts`/`episode-detail.ts` to the declarative
+`<arcgis-map>` component ecosystem.
+
+**Neither widget filters the map by itself.** `GeoJSONLayer.timeInfo` (`startField:
+"day"`) only tells ArcGIS the layer *has* a time dimension. Filtering what is actually
+drawn is manual in both the old and new approach: on every `arcgisPropertyChange` event
+where `timeExtent` changed, we set `layerView.featureEffect = { filter: { timeExtent },
+excludedEffect: "grayscale(100%) opacity(10%)" }` ourselves. Dimming (not hiding) the
+other days was a deliberate choice so the episode's full path across islands stays
+visible while the current day is highlighted.
+
+**New dependencies:** `@arcgis/map-components` and `@esri/calcite-components` (the Time
+Bar's buttons/popovers are built with Calcite). Both pinned to versions matching the
+already-installed `@arcgis/core@5.2.9` (Calcite per its declared peer dependency,
+`^5.2.1`).
+
+**Production build gotcha:** `ng build` fails with `No loader is configured for ".woff2"
+files` unless Angular is told how to bundle the Time Bar's font files - added `"loader":
+{ ".woff2": "file" }` to `angular.json`'s build options and the two packages' CSS
+(`@esri/calcite-components/main.css`, `@arcgis/map-components/main.css`) to
+`styles.scss`, exactly as Esri's own Angular setup guide describes. This is an
+Esri-documented, not improvised, fix.
+
+**Bundle size grew past the existing budget** (2.76 MB raw / ~585 kB gzipped total,
+versus the old 1 MB error budget) - raised `angular.json`'s initial bundle budget to
+2 MB warning / 3 MB error to match. `@arcgis/core` was already the dominant cost before
+this change (every route is eagerly bundled, nothing is lazy-loaded yet); Time Bar +
+Calcite made an existing problem more visible rather than creating a new one.
+**Deferred, not fixed:** lazy-loading the `map` and `episodio/:id` routes (via Angular's
+`loadComponent`) so this weight is only paid by visitors who actually open a map page -
+worth doing as part of a later "polish" pass, not today's scope.

@@ -18,17 +18,23 @@ import TimeInterval from '@arcgis/core/time/TimeInterval.js';
 import TimeExtent from '@arcgis/core/time/TimeExtent.js';
 import esriConfig from '@arcgis/core/config.js';
 import '@arcgis/map-components/components/arcgis-time-bar';
+import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../../environment';
 import { API_BASE_URL } from '../../config';
 
-// <arcgis-time-bar> is a custom element, not an Angular component, so TypeScript does not
-// know its properties. This is just the part of its real API that we use here.
+// <arcgis-time-bar> and <arcgis-legend> are custom elements, not Angular components, so
+// TypeScript does not know their properties. This is just the part of their real API
+// that we use here.
 interface ArcgisTimeBarElement extends HTMLElement {
   view: MapView | undefined;
   fullTimeExtent: TimeExtent | undefined;
   stops: { interval: TimeInterval } | undefined;
   timeExtent: TimeExtent | undefined;
   componentOnReady(): Promise<unknown>;
+}
+
+interface ArcgisLegendElement extends HTMLElement {
+  view: MapView | undefined;
 }
 
 @Component({
@@ -43,6 +49,7 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
   private readonly timeBarRef = viewChild.required<ElementRef<ArcgisTimeBarElement>>('timeBar');
+  private readonly legendRef = viewChild.required<ElementRef<ArcgisLegendElement>>('legend');
   private view?: MapView;
 
   protected readonly episodeId = this.route.snapshot.paramMap.get('id');
@@ -52,6 +59,7 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
 
     const measurementsLayer = new GeoJSONLayer({
       url: `${API_BASE_URL}/api/v1/episodes/${this.episodeId}/measurements`,
+      title: 'PM10 medio diario (µg/m³)',
       timeInfo: {
         startField: 'day',
         interval: new TimeInterval({ value: 1, unit: 'days' }),
@@ -63,10 +71,10 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
             field: 'value',
             // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
             stops: [
-              { value: 0, color: '#FFF3B0' },
-              { value: 50, color: '#FB8C00' },
-              { value: 150, color: '#B71C1C' },
-              { value: 500, color: '#4A148C' },
+              { value: 0, color: '#FFF3B0', label: '0 µg/m³' },
+              { value: 50, color: '#FB8C00', label: '50 µg/m³ (límite diario UE)' },
+              { value: 150, color: '#B71C1C', label: '150 µg/m³' },
+              { value: 500, color: '#4A148C', label: '500+ µg/m³' },
             ],
           }),
         ],
@@ -88,6 +96,9 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
     await measurementsLayer.load();
     const layerView = await this.view.whenLayerView(measurementsLayer);
     const fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days');
+
+    const legend = this.legendRef().nativeElement;
+    legend.view = this.view;
 
     const timeBar = this.timeBarRef().nativeElement;
     await timeBar.componentOnReady();

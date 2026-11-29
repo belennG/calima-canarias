@@ -2,17 +2,23 @@
   display: block;
 }
 
+.map-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
 .map {
+  flex: 1;
   height: 500px; // mismo approach que en Map, ver su comentario
+}
+
+arcgis-legend {
+  width: 220px;
+  flex-shrink: 0;
 }
 
 arcgis-time-bar {
   display: block;
   margin-top: 0.5rem;
-}
-
-.legend {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: #555;
 }

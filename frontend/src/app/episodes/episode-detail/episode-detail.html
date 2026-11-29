@@ -1,6 +1,9 @@
 <h1>Episodio #{{ episodeId }}</h1>
 
-<div #mapContainer class="map"></div>
+<div class="map-row">
+  <div #mapContainer class="map"></div>
+  <arcgis-legend #legend></arcgis-legend>
+</div>
 
 <arcgis-time-bar
   #timeBar
@@ -10,5 +13,3 @@
   show-previous
   show-time-extent
 ></arcgis-time-bar>
-
-<p class="legend">Color: PM10 medio diario (µg/m³). El límite diario de la UE es 50 µg/m³.</p>

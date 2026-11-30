@@ -5,6 +5,7 @@ import { Map } from './map/map';
 import { EpisodesList } from './episodes/episodes-list';
 import { EpisodeDetail } from './episodes/episode-detail/episode-detail';
 import { ForecastAccuracy } from './forecast-accuracy/forecast-accuracy';
+import { Methodology } from './methodology/methodology';
 
 export const routes: Routes = [
   { path: '', component: Now },
@@ -13,4 +14,5 @@ export const routes: Routes = [
   { path: 'historial', component: EpisodesList },
   { path: 'episodio/:id', component: EpisodeDetail },
   { path: 'precision-pronostico', component: ForecastAccuracy },
+  { path: 'metodologia', component: Methodology },
 ];

@@ -55,10 +55,17 @@ def daily_observed_means(session: Session) -> dict[tuple[str, date], float]:
     return {(station_code, day): mean for station_code, day, mean in session.execute(statement).all()}
 
 
-def daily_forecast_vs_observed(session: Session, lead_time_hours: int) -> list[Row]:
-    """(station_code, day, forecast, observed) for every day both sides have data for."""
-    forecasts = daily_forecast_means(session, lead_time_hours)
-    observed = daily_observed_means(session)
+def daily_forecast_vs_observed(
+    forecasts: dict[tuple[str, date], float], observed: dict[tuple[str, date], float]
+) -> list[Row]:
+    """(station_code, day, forecast, observed) for every day both sides have data for.
+
+    Takes already-queried dicts rather than a session, so callers that need this for
+    several lead times (metrics_by_lead_time_and_year) query daily_observed_means once
+    and reuse it, instead of re-running an aggregate over every measurement ever taken
+    once per lead time - that redundant re-querying was the entire reason this endpoint
+    took 14s to respond instead of ~5s (see docs/decisions.md).
+    """
     return [
         (station_code, day, forecast, observed[(station_code, day)])
         for (station_code, day), forecast in forecasts.items()
@@ -97,9 +104,12 @@ def false_alarm_ratio(rows: list[Row]) -> float:
 def metrics_by_lead_time_and_year(session: Session) -> list[dict]:
     """One row per (lead_time_hours, year): bias, MAE, POD, FAR - what the Forecast
     accuracy page needs (report per year, since CAMS upgrades its model about once a year)."""
+    observed = daily_observed_means(session)
+
     results = []
     for lead_time_hours in LEAD_TIMES_TO_REPORT:
-        rows = daily_forecast_vs_observed(session, lead_time_hours)
+        forecasts = daily_forecast_means(session, lead_time_hours)
+        rows = daily_forecast_vs_observed(forecasts, observed)
         rows_by_year: dict[int, list[Row]] = defaultdict(list)
         for row in rows:
             rows_by_year[row[1].year].append(row)

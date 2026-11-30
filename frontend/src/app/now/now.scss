@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.intro {
+  max-width: 60rem;
+
+  p {
+    color: #444;
+  }
+}
+
+.map-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.map {
+  flex: 1;
+  height: 500px; // mismo approach que en Map, ver su comentario
+}
+
+arcgis-legend {
+  width: 220px;
+  flex-shrink: 0;
+}

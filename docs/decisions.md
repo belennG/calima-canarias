@@ -367,3 +367,98 @@ Calcite made an existing problem more visible rather than creating a new one.
 **Deferred, not fixed:** lazy-loading the `map` and `episodio/:id` routes (via Angular's
 `loadComponent`) so this weight is only paid by visitors who actually open a map page -
 worth doing as part of a later "polish" pass, not today's scope.
+
+## 2026-11-29 — Ingesting EEA's up-to-date feed for the Now page
+
+**Problem:** the EEA *verified* PM10 archive (`data/raw/eea_pm10/*.parquet`, dataset
+`VERIFIED`) is what every page has used so far, but its latest row in our database was
+**2026-01-01** - EEA's verification process lags by roughly a year. A "Now" page built
+on it would show January data and call it current, which contradicts the project's own
+honest-framing principle (see the README).
+
+**Decision:** ingest a second EEA stream, `up_to_date` (EEA's own E2a dataset - near
+real-time, not yet verified; `dataset: 1` in the EEA download API's `ParquetFile/urls`
+request - confirmed in `spikes/05_eea_up_to_date.ipynb`, every row tagged
+`Verification=3`). Downloaded by `spikes/src/spikes/download_eea_utd.py`, one parquet
+per Canarias station, into `data/raw/eea_pm10_utd/`. Ingested by the new
+`calima-ingest measurements-up-to-date` command, tagged `Dataset.UP_TO_DATE`. In
+production this needs to be scheduled to re-run regularly (see CLAUDE.md's "run on a
+schedule") - not set up yet, today's run was manual.
+
+**Unlike `download_cams.py`, this script always re-downloads and overwrites every file**
+instead of skipping ones that already exist. "Up to date" means the file's own content
+changes every time EEA has a new hour of data - a file that "already exists" is exactly
+the one that is stale. Idempotent here means "running it twice in a row gives the same
+result" (the latest snapshot), not "never touch a file twice."
+
+**Upsert precedence - verified always wins, never the other way round.**
+`(station_code, start_utc)` is `measurements`'s primary key, so a verified and an
+up-to-date reading for the same hour cannot coexist as two rows; once EEA eventually
+verifies a batch of 2026 data, the verified version has to be able to replace the
+up-to-date placeholder, but an up-to-date download must never be allowed to downgrade an
+already-verified reading. Implemented with a conditional `ON CONFLICT ... DO UPDATE ...
+WHERE` clause (not a plain unconditional upsert, which is what `ingest_measurements`
+still uses for VERIFIED-after-VERIFIED and would be unsafe to reuse as-is for a second,
+less trustworthy source):
+
+```python
+where=(Measurement.dataset != Dataset.VERIFIED) | (stmt.excluded.dataset == Dataset.VERIFIED)
+```
+
+i.e. "update unless the existing row is verified and the incoming one is not."
+Verified-against-the-real-database by hand: forced a fake `UP_TO_DATE` row at a known
+`VERIFIED` timestamp (rejected, value unchanged) and a real `VERIFIED` row at a known
+`UP_TO_DATE` timestamp (accepted, value and dataset both updated).
+
+**One station code the up-to-date feed returns, `35016015`, is not in our `stations`
+table** - and not in either metadata source (`canarias_pm10_samplingpoints.csv`,
+`canarias_station_coordinates.csv`) either, so we have no coordinates to place it on a
+map. `ingest_measurements-up-to-date` skips rows for any station code not already known,
+logging which ones, rather than guessing a location or crashing on the foreign key. Only
+1 of the 49 Canarias stations the feed returned was affected. Revisit if/when this
+station gets real metadata published.
+
+## 2026-11-29 — Bundle budget raised again, for real this time: route lazy-loading is overdue
+
+**What happened:** the Now page (`/`) reuses the same `@arcgis/core` map stack as
+`episode-detail` and `map`, so it shouldn't add much - but it is the first page to use a
+`popupTemplate`, which pulls in the Popup widget's own code. The production build grew
+from 2.76 MB to **3.30 MB**, past the 3 MB error budget raised just yesterday (see the
+2026-11-28 entry).
+
+**Decision:** raised `angular.json`'s initial bundle budget again, to 3 MB warning / 4 MB
+error, matching the same reasoning as yesterday - an honest number, not a arbitrarily
+large one to stop the warnings.
+
+**Not deferring the deferral this time:** every route (`now`, `stations`, `map`,
+`historial`, `episodio/:id`) is still eagerly bundled together, so every visitor
+downloads all of them regardless of which page they open - including the ~700 kB
+transfer size that `@arcgis/core` and its Popup/Legend/Time Bar widgets add. Raising the
+budget twice in two days is a sign this is no longer a "nice to have": lazy-loading each
+route (Angular's `loadComponent`) should be the next infra task, before a third page adds
+to this same number again.
+
+## 2026-11-29 — The Now page needs its own color scale, not episode detail's
+
+**Problem (flagged by María):** the Now page originally reused episode detail's PM10
+color scale (0 / 50 / 150 / 500 µg/m³ - clear air, the EU daily limit, and two levels of
+extreme episode). That scale is right for looking at an actual episode, but wrong for
+"what does a normal day look like": checked against the real database, only **10 of 239
+episodes since 2013** ever reached a peak of 500+ µg/m³, and the median station-day
+across the whole dataset is **~19 µg/m³** (mean 26, p90 45, p99 158). On an ordinary day,
+nearly every station would render as the scale's first color, with no way to tell a calm
+10 µg/m³ day from a 45 µg/m³ day already brushing the WHO guideline.
+
+**Decision:** the Now page gets its own scale, anchored to the WHO/EU reference values
+already documented in CLAUDE.md rather than to the episode scale's thresholds:
+
+```
+0 µg/m³   → #2E7D32 (green)        "clear"
+20 µg/m³  → #9E9D24 (olive)        historical median
+45 µg/m³  → #F9A825 (amber)        WHO daily guideline
+50+ µg/m³ → #D84315 (red-orange)   EU daily limit
+```
+
+A different palette from episode detail's (which stays orange-to-purple) on purpose, so
+the two pages' colors are never read as the same scale. Episode detail's scale is
+unchanged - it is still the right one for its own purpose.

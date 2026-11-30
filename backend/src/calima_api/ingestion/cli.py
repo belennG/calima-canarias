@@ -16,9 +16,15 @@ from calima_api.database import engine
 from calima_api.episodes.detection import detect_episodes, save_episodes
 from calima_api.ingestion.altitude import fetch_elevations
 from calima_api.ingestion.cams import extract_station_forecasts, forecast_files, open_forecast_dataset
-from calima_api.ingestion.measurements import measurement_files, read_measurement_file
+from calima_api.ingestion.measurements import (
+    UP_TO_DATE_GLOB,
+    VERIFIED_GLOB,
+    measurement_files,
+    read_measurement_file,
+    rows_for_known_stations,
+)
 from calima_api.ingestion.stations import build_stations
-from calima_api.models import CamsForecast, Measurement, Station
+from calima_api.models import CamsForecast, Dataset, Measurement, Station
 
 # Keeps each INSERT's bind-parameter count well under Postgres's limit (5 columns x
 # 5000 rows = 25000 params per statement).
@@ -82,31 +88,71 @@ def backfill_altitude() -> None:
     logger.info("Backfilled altitude_m for %d stations", len(elevations))
 
 
+def _upsert_measurements(session: Session, rows: list[dict]) -> None:
+    for batch in itertools.batched(rows, BATCH_SIZE):
+        stmt = insert(Measurement).values(list(batch))
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["station_code", "start_utc"],
+            set_={
+                "value": stmt.excluded.value,
+                "validity": stmt.excluded.validity,
+                "dataset": stmt.excluded.dataset,
+            },
+            # Verified always wins over up-to-date for the same hour, never the other
+            # way round (see docs/decisions.md): an up-to-date row may overwrite an
+            # empty slot or another up-to-date row, but not a verified one.
+            where=(Measurement.dataset != Dataset.VERIFIED) | (stmt.excluded.dataset == Dataset.VERIFIED),
+        )
+        session.execute(stmt)
+
+
 @app.command("measurements")
 def ingest_measurements() -> None:
     """Upsert hourly PM10 measurements from the EEA verified archive (one file per station)."""
-    files = measurement_files()
+    files = measurement_files(VERIFIED_GLOB)
     total_rows = 0
 
     with Session(engine) as session:
         for parquet_file in files:
-            rows = read_measurement_file(parquet_file)
-            for batch in itertools.batched(rows, BATCH_SIZE):
-                stmt = insert(Measurement).values(list(batch))
-                stmt = stmt.on_conflict_do_update(
-                    index_elements=["station_code", "start_utc"],
-                    set_={
-                        "value": stmt.excluded.value,
-                        "validity": stmt.excluded.validity,
-                        "dataset": stmt.excluded.dataset,
-                    },
-                )
-                session.execute(stmt)
+            rows = read_measurement_file(parquet_file, Dataset.VERIFIED)
+            _upsert_measurements(session, rows)
             session.commit()
             total_rows += len(rows)
             logger.info("Upserted %s (%d rows)", Path(parquet_file).name, len(rows))
 
     logger.info("Upserted %d measurement rows total from %d files", total_rows, len(files))
+
+
+@app.command("measurements-up-to-date")
+def ingest_measurements_up_to_date() -> None:
+    """Upsert near-real-time PM10 from the EEA up-to-date archive (one file per station).
+
+    Never overwrites a verified reading for the same hour. Skips any station code not
+    already in `stations` - the up-to-date feed can include a station the verified
+    archive has never seen, and we have no metadata (coordinates, island) to place a
+    brand-new station on the map responsibly - see docs/decisions.md.
+    """
+    files = measurement_files(UP_TO_DATE_GLOB)
+    total_rows = 0
+
+    with Session(engine) as session:
+        known_station_codes = set(session.execute(select(Station.station_code)).scalars().all())
+
+        for parquet_file in files:
+            rows = read_measurement_file(parquet_file, Dataset.UP_TO_DATE)
+            unknown_codes = {row["station_code"] for row in rows} - known_station_codes
+            if unknown_codes:
+                logger.warning("Skipping unknown station code(s) %s (not in stations table)", unknown_codes)
+                rows = rows_for_known_stations(rows, known_station_codes)
+            if not rows:
+                continue
+
+            _upsert_measurements(session, rows)
+            session.commit()
+            total_rows += len(rows)
+            logger.info("Upserted %s (%d rows)", Path(parquet_file).name, len(rows))
+
+    logger.info("Upserted %d up-to-date measurement rows total from %d files", total_rows, len(files))
 
 
 @app.command("cams-forecasts")

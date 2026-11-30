@@ -88,9 +88,8 @@ export class Now implements AfterViewInit, OnDestroy {
           outline: { color: '#B71C1C', width: 1.5 },
         }),
       }),
-      // Only 8 stations ever match stale=1, so a name label next to each one doesn't
-      // clutter the map the way labeling all ~48 current stations would - and without
-      // it there was no way to tell which "!" was which without clicking every one.
+      // Only the "!" is labeled by default - the station name only shows up when a
+      // station is selected/clicked (via the popup), not for every station at once.
       labelingInfo: [
         {
           labelExpressionInfo: { expression: "'!'" }, // Arcade string literal, not the character alone
@@ -98,16 +97,6 @@ export class Now implements AfterViewInit, OnDestroy {
           symbol: new TextSymbol({
             color: '#B71C1C',
             font: { size: 8, weight: 'bold' },
-          }),
-        },
-        {
-          labelExpressionInfo: { expression: '$feature.name' },
-          labelPlacement: 'above-center',
-          symbol: new TextSymbol({
-            color: '#444',
-            haloColor: 'white',
-            haloSize: 1,
-            font: { size: 10 },
           }),
         },
       ],

@@ -1,52 +1,68 @@
-<h1>Precisión del pronóstico</h1>
+<div class="page">
+  <h1>Precisión del pronóstico</h1>
 
-<div class="intro">
-  <p>
-    Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
-    (24/48/72 h) y por año — para que una mejora o un retroceso del modelo se note.
-  </p>
-  <dl>
-    <dt>Bias</dt>
-    <dd>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
-    <dt>MAE</dt>
-    <dd>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
-    <dt>POD</dt>
-    <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
-    <dt>FAR</dt>
-    <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
-  </dl>
-</div>
+  @if (metricList() === null) {
+    <p>Cargando métricas...</p>
+  } @else {
+    <div class="intro">
+      <p>
+        Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
+        (24/48/72 h) y por año — para que una mejora o un retroceso del modelo se note.
+      </p>
+      <dl>
+        <dt>Bias</dt>
+        <dd>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
+        <dt>MAE</dt>
+        <dd>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
+        <dt>POD</dt>
+        <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
+        <dt>FAR</dt>
+        <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
+      </dl>
+    </div>
 
-@for (leadTime of leadTimes; track leadTime) {
-  <h2>Lead time: {{ leadTime }} h</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Año</th>
-        <th>Bias (µg/m³)</th>
-        <th>MAE (µg/m³)</th>
-        <th>POD</th>
-        <th>FAR</th>
-        <th>Días comparados</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (metric of metricsByLeadTime().get(leadTime) ?? []; track metric.year) {
-        <tr>
-          <td>{{ metric.year }}</td>
-          <td>{{ metric.bias | number: '1.0-1' }}</td>
-          <td>{{ metric.mae | number: '1.0-1' }}</td>
-          <td>{{ formatPercent(metric.pod) }}</td>
-          <td>{{ formatPercent(metric.far) }}</td>
-          <td>{{ metric.n }}</td>
-        </tr>
+    <div class="lead-time-selector">
+      <span>Mostrar lead time:</span>
+      @for (leadTime of leadTimes; track leadTime) {
+        <button
+          type="button"
+          [class.active]="selectedLeadTime() === leadTime"
+          (click)="selectedLeadTime.set(leadTime)"
+        >
+          {{ leadTime }} h
+        </button>
       }
-    </tbody>
-  </table>
-}
+    </div>
 
-<p class="note">
-  El lead time de 72 h se calcula con menos datos que 24 h/48 h (una sola lectura de
-  3 horas por día en vez de 8) — sus números son más ruidosos, no un error. Ver
-  <code>docs/decisions.md</code> para el detalle completo de cómo se calcula cada métrica.
-</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Año</th>
+          <th>Bias (µg/m³)</th>
+          <th>MAE (µg/m³)</th>
+          <th>POD</th>
+          <th>FAR</th>
+          <th>Días comparados</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (metric of selectedMetrics(); track metric.year) {
+          <tr>
+            <td>{{ metric.year }}</td>
+            <td>{{ metric.bias | number: '1.0-1' }}</td>
+            <td>{{ metric.mae | number: '1.0-1' }}</td>
+            <td>{{ formatPercent(metric.pod) }}</td>
+            <td>{{ formatPercent(metric.far) }}</td>
+            <td>{{ metric.n }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <p class="note">
+      El lead time de 72 h se calcula con menos datos que 24 h/48 h (una sola lectura de
+      3 horas por día en vez de 8) — sus números son más ruidosos, no un error. Ver
+      <code>docs/decisions.md</code> para el detalle completo de cómo se calcula cada métrica.
+    </p>
+  }
+</div>

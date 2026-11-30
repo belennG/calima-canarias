@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from calima_api.routers import episode_measurements, episodes, stations
+from calima_api.routers import episode_measurements, episodes, stations, verification
 
 app = FastAPI(
     title="Calima API",
@@ -19,6 +19,7 @@ app.add_middleware(
 app.include_router(stations.router, prefix="/api/v1")
 app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(episode_measurements.router, prefix="/api/v1")
+app.include_router(verification.router, prefix="/api/v1")
 
 @app.get("/health")
 def health_check():

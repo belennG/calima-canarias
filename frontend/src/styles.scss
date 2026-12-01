@@ -1,3 +1,14 @@
 /* You can add global styles to this file, and also import other style files */
+@import '@arcgis/core/assets/esri/themes/light/main.css';
 @import '@esri/calcite-components/main.css';
 @import '@arcgis/map-components/main.css';
+@import '@fontsource/merriweather/400.css';
+@import '@fontsource/merriweather/700.css';
+
+// The app has no dark theme, so pin to light regardless of OS/browser preference.
+html,
+body {
+  margin: 0;
+  background: white;
+  color-scheme: light;
+}

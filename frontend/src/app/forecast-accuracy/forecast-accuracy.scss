@@ -3,6 +3,8 @@
 // stuck in a left column once the table was full-width on a wide screen).
 .page {
   max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem;
 }
 
 .intro {

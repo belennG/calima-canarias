@@ -462,3 +462,73 @@ already documented in CLAUDE.md rather than to the episode scale's thresholds:
 A different palette from episode detail's (which stays orange-to-purple) on purpose, so
 the two pages' colors are never read as the same scale. Episode detail's scale is
 unchanged - it is still the right one for its own purpose.
+
+## 2026-11-30 — Missing `@arcgis/core` theme CSS, found while moving the legend into the map
+
+**What happened:** moving the Now page's legend from beside the map (flex row) into the
+map itself (`view.ui.add(legend, 'bottom-right')`) and trying to confirm the Zoom widget
+was visible surfaced that we had never imported `@arcgis/core`'s own base CSS
+(`@arcgis/core/assets/esri/themes/light/main.css`) - only Calcite's and
+`@arcgis/map-components`'s. Without it, `view.ui`'s corner containers have no
+positioning CSS, so anything added via `view.ui.add()` (the legend, and apparently
+`MapView`'s own default Zoom widget, which has been there the whole time) rendered as
+plain unstyled elements stacked below the map in normal document flow instead of
+floating over it - easy to miss since nothing looked "broken," just unstyled and
+misplaced. Added the missing import to `styles.scss`; `Now`'s own explicit `new
+Zoom({view})` was then removed again - it had only seemed necessary because the
+already-there default one was invisible for the same CSS reason.
+
+**A second, unrelated bug surfaced at the same time:** with every element in the app
+genuinely transparent (checked via computed styles) and the browser pane's OS/browser
+preference set to dark, Chrome's default canvas fill painted the whole page black -
+nav, hero, everything - once nothing above it happened to set an opaque background.
+Fixed by pinning `html, body { background: white; color-scheme: light; }` in
+`styles.scss`: the app has no dark theme, so it should never silently follow the OS
+preference into an unstyled dark page.
+
+**Bundle grew again** (3.31 MB -> 3.66 MB) from the newly-added theme CSS - still under
+the 4 MB error budget, no action taken, but logged per the pattern of the last two
+entries: every real UI feature gets bundled into one eager chunk, and lazy-loading
+routes is only becoming a bigger gap.
+
+## 2026-12-01 — Now page: a visible loading state, one fetch instead of two, a readable popup
+
+**Problem (reported by María, reproduced live):** the Now map's load sequence - fetch
+stations, parse two GeoJSONLayers from them, initialize WebGL, fetch basemap tiles from
+Esri - takes a real few seconds, and the `.map` div rendered fully blank with zero
+indication anything was happening in the meantime. Caught it directly in a fresh tab:
+a plain grey box, no error, nothing - exactly what "broken" looks like from outside.
+
+**Decision:** track a `mapLoading` signal (starts `true`), resolve it once
+`view.when()` resolves (the promise that means the view can actually draw, not just that
+it exists), and show a "Cargando mapa..." overlay until then. Wrapped the whole
+`ngAfterViewInit` body in a `try/catch` too - previously a failed `fetch` threw with no
+handler, silently leaving the blank state forever with no feedback at all. A
+`mapLoadError` signal now shows an explicit message instead.
+
+**Also fixed: two GeoJSONLayers were independently fetching the exact same
+`/stations/current` response.** Each `GeoJSONLayer` does its own network fetch, so
+pointing `currentLayer` and `staleLayer` at the same URL downloaded the same ~56 rows
+twice per page load. Now fetched once, turned into a `Blob` URL
+(`URL.createObjectURL`), and both layers point at that instead - revoked in
+`ngOnDestroy`.
+
+**Popup rewritten for readability** (María's spec): "Estación de medición {name}" as the
+title, then "Última medición", "Valor PM10" with a plain-language level, and the
+dataset tag last, smaller. The level (`bajo`/`moderado`/`elevado`/`alto`) is computed
+**server-side** (`pm10_level()` in `routers/stations.py`), using the same 0/20/45/50
+boundaries as the Now page's own color scale, so there is exactly one place that defines
+what "elevado" means, not a duplicate Arcade expression trying to match it.
+
+**María's idea to also show the CAMS prediction in the same popup is a good one, not
+done:** `cams_forecasts` is only ingested through 2025-12-31 (the historical backfill
+goes backward to 2015, not forward to today) - showing it now would read "sin dato" for
+nearly every station. Needs its own, separate ingestion of CAMS's current/latest run,
+which does not exist yet.
+
+**Her custom font wasn't rendering either:** `font-family: 'Merriweather', serif` in
+`app.scss` only names a font - it does not load it. Without the actual font file
+(nothing in `index.html` referenced it), the browser silently fell back to the generic
+`serif` in the stack, which looks closely enough like a normal serif font that nothing
+seemed obviously wrong. Added the real Google Fonts `<link>` tags for Merriweather to
+`index.html`.

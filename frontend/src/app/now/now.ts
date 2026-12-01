@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnDestroy, viewChild } from '@angular/core';
+import { AfterViewInit, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnDestroy, signal, viewChild } from '@angular/core';
 import EsriMap from '@arcgis/core/Map.js';
 import MapView from '@arcgis/core/views/MapView.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
@@ -29,23 +29,45 @@ export class Now implements AfterViewInit, OnDestroy {
   private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
   private readonly legendRef = viewChild.required<ElementRef<ArcgisLegendElement>>('legend');
   private view?: MapView;
+  private stationsBlobUrl?: string;
 
-  ngAfterViewInit(): void {
+  // The map div renders empty the instant the page loads - the basemap tiles, the
+  // station data and the WebGL view all take a few real seconds (see docs/decisions.md),
+  // and with no indicator that blank time reads as broken, not loading.
+  protected readonly mapLoading = signal(true);
+  protected readonly mapLoadError = signal(false);
+
+  async ngAfterViewInit(): Promise<void> {
     esriConfig.apiKey = ARCGIS_API_KEY;
+
+    try {
+      // Fetched once and shared as a Blob URL between both layers below, since each
+      // GeoJSONLayer does its own fetch otherwise.
+      const stationsResponse = await fetch(`${API_BASE_URL}/api/v1/stations/current`);
+      const stationsBlob = await stationsResponse.blob();
+      this.stationsBlobUrl = URL.createObjectURL(stationsBlob);
+    } catch {
+      this.mapLoading.set(false);
+      this.mapLoadError.set(true);
+      return;
+    }
 
     // start_utc and dataset are shown as-is (ISO timestamp, "verified"/"up_to_date") so a
     // station whose last reading is old or unverified is never mistaken for a live one -
     // see docs/decisions.md on the up-to-date feed and its gaps.
     const popupTemplate = {
-      title: '{name}',
-      content: 'PM10: {value} µg/m³<br>{start_utc} UTC ({dataset})',
+      title: 'Estación de medición {name}',
+      content:
+        'Última medición: {start_utc_label} UTC<br>' +
+        'Valor PM10: {value} µg/m³ ({level})<br>' +
+        '<span style="font-size:0.85em;color:#666">Dato {dataset}</span>',
     };
 
-    // Two layers from the same endpoint, split by `stale` (docs/decisions.md): a station
+    // Two layers over the same Blob URL, split by `stale` (docs/decisions.md): a station
     // that has gone quiet for a while gets a fixed "!" mark instead of being colored by
     // its last (possibly years-old) reading, which would misrepresent it as current.
     const currentLayer = new GeoJSONLayer({
-      url: `${API_BASE_URL}/api/v1/stations/current`,
+      url: this.stationsBlobUrl,
       definitionExpression: 'stale = 0',
       title: 'PM10, última lectura (µg/m³)',
       popupTemplate,
@@ -72,7 +94,7 @@ export class Now implements AfterViewInit, OnDestroy {
     });
 
     const staleLayer = new GeoJSONLayer({
-      url: `${API_BASE_URL}/api/v1/stations/current`,
+      url: this.stationsBlobUrl,
       definitionExpression: 'stale = 1',
       title: 'Sin datos recientes (+7 días)',
       popupTemplate,
@@ -115,11 +137,27 @@ export class Now implements AfterViewInit, OnDestroy {
       zoom: 8,
     });
 
+    // The legend lives inside the map view itself (view.ui.add relocates the DOM node
+    // there), not in a flex row beside it, so the map can take the full page width.
+    // MapView's own default Zoom widget renders there too, via the theme CSS import
+    // in styles.scss.
     const legend = this.legendRef().nativeElement;
     legend.view = this.view;
+    this.view.ui.add(legend, 'bottom-right');
+
+    try {
+      await this.view.when(); // resolves once the view can actually draw, not just once it exists
+      this.mapLoading.set(false);
+    } catch {
+      this.mapLoading.set(false);
+      this.mapLoadError.set(true);
+    }
   }
 
   ngOnDestroy(): void {
     this.view?.destroy(); // limpieza obligatoria: si no, queda la vista viva en memoria
+    if (this.stationsBlobUrl) {
+      URL.revokeObjectURL(this.stationsBlobUrl);
+    }
   }
 }

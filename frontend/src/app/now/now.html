@@ -1,4 +1,4 @@
-<div class="intro">
+<div class="hero">
   <h1>Calima Canarias</h1>
   <p>
     Análisis de la calima (polvo del Sahara) en Canarias: catálogo histórico de episodios
@@ -7,7 +7,15 @@
   </p>
 </div>
 
-<div class="map-row">
+<div class="map-wrapper">
   <div #mapContainer class="map"></div>
   <arcgis-legend #legend></arcgis-legend>
+
+  @if (mapLoading()) {
+    <div class="map-status">Cargando mapa...</div>
+  } @else if (mapLoadError()) {
+    <div class="map-status map-status--error">
+      No se pudo cargar el mapa. Recargá la página para volver a intentar.
+    </div>
+  }
 </div>

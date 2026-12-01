@@ -1,39 +1,41 @@
 <div class="page">
   <h1>Precisión del pronóstico</h1>
 
+  <div class="intro">
+    <p>
+      Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
+      (24/48/72 h) y por año — para que una mejora o un retroceso del modelo se note.
+    </p>
+    <dl>
+      <dt>Bias</dt>
+      <dd>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
+      <dt>MAE</dt>
+      <dd>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
+      <dt>POD</dt>
+      <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
+      <dt>FAR</dt>
+      <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
+    </dl>
+  </div>
+
+  <div class="lead-time-selector">
+    <span>Mostrar lead time:</span>
+    @for (leadTime of leadTimes; track leadTime) {
+      <button
+        type="button"
+        [class.active]="selectedLeadTime() === leadTime"
+        (click)="selectedLeadTime.set(leadTime)"
+      >
+        {{ leadTime }} h
+      </button>
+    }
+  </div>
+
+  <!-- Only the table itself waits on the API - the text above is static and doesn't
+       need to be held up by a ~5-8s query (see docs/decisions.md on why it's slow). -->
   @if (metricList() === null) {
-    <p>Cargando métricas...</p>
+    <p>Cargando tabla...</p>
   } @else {
-    <div class="intro">
-      <p>
-        Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
-        (24/48/72 h) y por año — para que una mejora o un retroceso del modelo se note.
-      </p>
-      <dl>
-        <dt>Bias</dt>
-        <dd>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
-        <dt>MAE</dt>
-        <dd>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
-        <dt>POD</dt>
-        <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
-        <dt>FAR</dt>
-        <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
-      </dl>
-    </div>
-
-    <div class="lead-time-selector">
-      <span>Mostrar lead time:</span>
-      @for (leadTime of leadTimes; track leadTime) {
-        <button
-          type="button"
-          [class.active]="selectedLeadTime() === leadTime"
-          (click)="selectedLeadTime.set(leadTime)"
-        >
-          {{ leadTime }} h
-        </button>
-      }
-    </div>
-
     <table>
       <thead>
         <tr>

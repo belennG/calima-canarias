@@ -1,7 +1,30 @@
 @if (episodeList() === null) {
   <p>Cargando episodios...</p>
 } @else {
-  <h1>Episodios ({{ episodeList()!.episodes.length }})</h1>
+  <h1>Episodios ({{ filteredEpisodes().length }} de {{ episodeList()!.episodes.length }})</h1>
+
+  <div class="filters">
+    <label>
+      Año
+      <select (change)="selectedYear.set($any($event.target).value || null)">
+        <option value="">Todos</option>
+        @for (year of availableYears(); track year) {
+          <option [value]="year">{{ year }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      Isla
+      <select (change)="selectedIsland.set($any($event.target).value || null)">
+        <option value="">Todas</option>
+        @for (island of availableIslands(); track island) {
+          <option [value]="island">{{ formatIsland(island) }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
   <table>
     <thead>
       <tr>
@@ -14,7 +37,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (episode of episodeList()!.episodes; track episode.id) {
+      @for (episode of filteredEpisodes(); track episode.id) {
         <tr>
           <td>{{ episode.start_date }}</td>
           <td>{{ episode.end_date }}</td>

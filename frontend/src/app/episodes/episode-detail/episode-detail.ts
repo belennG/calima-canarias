@@ -1,0 +1,127 @@
+import {
+  AfterViewInit,
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  ElementRef,
+  OnDestroy,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import EsriMap from '@arcgis/core/Map.js';
+import MapView from '@arcgis/core/views/MapView.js';
+import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
+import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
+import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
+import ColorVariable from '@arcgis/core/renderers/visualVariables/ColorVariable.js';
+import TimeInterval from '@arcgis/core/time/TimeInterval.js';
+import TimeExtent from '@arcgis/core/time/TimeExtent.js';
+import esriConfig from '@arcgis/core/config.js';
+import '@arcgis/map-components/components/arcgis-time-bar';
+import '@arcgis/map-components/components/arcgis-legend';
+import { ARCGIS_API_KEY } from '../../environment';
+import { API_BASE_URL } from '../../config';
+
+// <arcgis-time-bar> and <arcgis-legend> are custom elements, not Angular components, so
+// TypeScript does not know their properties. This is just the part of their real API
+// that we use here.
+interface ArcgisTimeBarElement extends HTMLElement {
+  view: MapView | undefined;
+  fullTimeExtent: TimeExtent | undefined;
+  stops: { interval: TimeInterval } | undefined;
+  timeExtent: TimeExtent | undefined;
+  componentOnReady(): Promise<unknown>;
+}
+
+interface ArcgisLegendElement extends HTMLElement {
+  view: MapView | undefined;
+}
+
+@Component({
+  selector: 'app-episode-detail',
+  imports: [],
+  // <arcgis-time-bar> is a web component Angular's template compiler does not recognize.
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  templateUrl: './episode-detail.html',
+  styleUrl: './episode-detail.scss',
+})
+export class EpisodeDetail implements AfterViewInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
+  private readonly timeBarRef = viewChild.required<ElementRef<ArcgisTimeBarElement>>('timeBar');
+  private readonly legendRef = viewChild.required<ElementRef<ArcgisLegendElement>>('legend');
+  private view?: MapView;
+
+  protected readonly episodeId = this.route.snapshot.paramMap.get('id');
+
+  async ngAfterViewInit(): Promise<void> {
+    esriConfig.apiKey = ARCGIS_API_KEY;
+
+    const measurementsLayer = new GeoJSONLayer({
+      url: `${API_BASE_URL}/api/v1/episodes/${this.episodeId}/measurements`,
+      title: 'PM10 medio diario (µg/m³)',
+      timeInfo: {
+        startField: 'day',
+        interval: new TimeInterval({ value: 1, unit: 'days' }),
+      },
+      renderer: new SimpleRenderer({
+        symbol: new SimpleMarkerSymbol({ size: 10, outline: { color: 'white', width: 0.5 } }),
+        visualVariables: [
+          new ColorVariable({
+            field: 'value',
+            // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
+            stops: [
+              { value: 0, color: '#FFF3B0', label: '0 µg/m³' },
+              { value: 50, color: '#FB8C00', label: '50 µg/m³ (límite diario UE)' },
+              { value: 150, color: '#B71C1C', label: '150 µg/m³' },
+              { value: 500, color: '#4A148C', label: '500+ µg/m³' },
+            ],
+          }),
+        ],
+      }),
+    });
+
+    const map = new EsriMap({
+      basemap: 'topo-vector',
+      layers: [measurementsLayer],
+    });
+
+    this.view = new MapView({
+      container: this.mapContainer().nativeElement,
+      map,
+      center: [-15.5, 28.3], // lon, lat — centro aprox. de Canarias
+      zoom: 8,
+    });
+
+    await measurementsLayer.load();
+    const layerView = await this.view.whenLayerView(measurementsLayer);
+    const fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days');
+
+    const legend = this.legendRef().nativeElement;
+    legend.view = this.view;
+
+    const timeBar = this.timeBarRef().nativeElement;
+    await timeBar.componentOnReady();
+    timeBar.view = this.view;
+    timeBar.fullTimeExtent = fullTimeExtent;
+    timeBar.stops = { interval: new TimeInterval({ value: 1, unit: 'days' }) };
+    timeBar.timeExtent = new TimeExtent({ start: fullTimeExtent.start, end: fullTimeExtent.start });
+
+    // The Time Bar only tracks its own timeExtent - it does not filter the map by itself.
+    // We apply the current day's extent to the layer view ourselves on every change, dimming
+    // (instead of hiding) the days outside of it so the episode's full path stays visible.
+    timeBar.addEventListener('arcgisPropertyChange', (event: Event) => {
+      const changedProperty = (event as CustomEvent<{ name: string }>).detail.name;
+      if (changedProperty === 'timeExtent') {
+        layerView.featureEffect = {
+          filter: { timeExtent: timeBar.timeExtent },
+          excludedEffect: 'grayscale(100%) opacity(10%)',
+        };
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.view?.destroy(); // limpieza obligatoria: si no, queda la vista viva en memoria
+  }
+}

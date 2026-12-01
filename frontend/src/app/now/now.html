@@ -1,0 +1,25 @@
+<div class="hero">
+  <h1>Alisios</h1>
+  <p>
+    Alisios es como se conoce a los vientos del noreste que soplan sobre Canarias casi
+    todo el año. Suena poético, pero ese mismo viento arrastra polvo del Sahara con
+    partículas (PM10) que pueden afectar la salud. La Agencia Europea de Medio Ambiente y
+    el Gobierno de Canarias miden sus niveles cada hora en 56 estaciones repartidas por
+    las islas, y el sistema europeo CAMS pronostica cómo va a evolucionar — pero hasta
+    ahora, nadie había comprobado qué tan acertados son esos pronósticos acá. Eso es lo
+    que hace este proyecto.
+  </p>
+</div>
+
+<div class="map-wrapper">
+  <div #mapContainer class="map"></div>
+  <arcgis-legend #legend></arcgis-legend>
+
+  @if (mapLoading()) {
+    <div class="map-status">Cargando mapa...</div>
+  } @else if (mapLoadError()) {
+    <div class="map-status map-status--error">
+      No se pudo cargar el mapa. Recargá la página para volver a intentar.
+    </div>
+  }
+</div>

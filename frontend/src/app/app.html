@@ -1,0 +1,11 @@
+<div id="app">
+  <div class="top-accent"></div>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+    <a routerLink="/historial" routerLinkActive="active">Historial</a>
+    <a routerLink="/precision-pronostico" routerLinkActive="active">Precisión del pronóstico</a>
+    <a routerLink="/metodologia" routerLinkActive="active">Metodología</a>
+  </nav>
+  
+  <router-outlet />
+</div>

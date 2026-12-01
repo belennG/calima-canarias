@@ -1,0 +1,32 @@
+.top-accent {
+  height: 4px;
+  background: var(--color-primary);
+}
+
+nav {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: white;
+
+  a {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    font-weight: 600;
+
+    &.active {
+      color: var(--color-primary);
+      border-bottom: 2px solid var(--color-primary);
+      padding-bottom: 0.25rem;
+    }
+  }
+}
+
+#app {
+  font-family: var(--font-sans);
+}

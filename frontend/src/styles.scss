@@ -1,0 +1,40 @@
+/* You can add global styles to this file, and also import other style files */
+@import '@arcgis/core/assets/esri/themes/light/main.css';
+@import '@esri/calcite-components/main.css';
+@import '@arcgis/map-components/main.css';
+
+:root {
+  --color-primary: #0891b2;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-bg: #f6f7f9;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+// The app has no dark theme, so pin to light regardless of OS/browser preference.
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  color-scheme: light;
+  font-family: var(--font-sans);
+}
+
+h1,
+h2 {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+
+// Shared "content module" look - a white card floating on the page's light-gray
+// background. Used for the Now page's map, and for the main content block on every
+// other page, so they all read as the same design system rather than one-off styles.
+.card {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  padding: 1.5rem;
+}

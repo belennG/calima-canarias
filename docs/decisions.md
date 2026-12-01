@@ -1,0 +1,534 @@
+# Decisions
+
+Short architecture decision records (ADRs) for `calima-canarias`: one entry per
+non-trivial decision, with the date, why we chose it, and the alternative we did not
+pick. Decisions made during the data spike itself are already recorded in
+`docs/data-sources.md` (section 5) and are not repeated here; this file covers
+decisions from the MVP build onward.
+
+## 2026-11-26 — Core tables: `stations`, `measurements`, `episodes`
+
+**Decision:** three base tables, plus a materialized view for daily means (not a base
+table — it is recalculated after every load, never written to directly).
+
+- **`stations`** — one row per monitoring station. Primary key `station_code` (the
+  8-digit national code). Columns: `eea_code`, `name`, `island`, `altitude_m`,
+  `station_type`, `location` (PostGIS point).
+- **`measurements`** — one row per station per hour. Composite primary key
+  `(station_code, start_utc)`. Columns: `value` (µg/m³), `dataset` (`verified` /
+  `up_to_date`), so a row's provenance is never lost once the EEA publishes the
+  verified replacement for a period.
+- **`episodes`** — one row per calima episode *we* detect. Columns: `id`
+  (autoincrement), `start_date`, `end_date`, `peak_value`, `peak_station_code`
+  (FK → `stations`), `definition_version` (which version of the detection rule produced
+  this row), `data_status` (`provisional` / `confirmed`).
+
+**Why `data_status` on `episodes`:** episodes detected from the current year's data run
+on the `up_to_date` (unverified) dataset. Once the EEA publishes the verified
+replacement — usually the following year — the same days must be re-detected on
+`verified` data, and the result can change near the threshold. `data_status` tracks
+which pass produced the row instead of silently overwriting it.
+
+**Alternative considered for `episodes`' key:** a natural key `(island, start_date)`,
+assuming only one open episode per island at a time. Rejected — not safe to assume as a
+rule, and an autoincrement `id` costs nothing.
+
+## 2026-11-26 — `official_episodes`: schema, and why it is scoped down for the MVP
+
+**Decision:** `official_episodes` stores entries from the MITECO/CSIC "Episodios
+naturales de partículas" annual reports, to validate our own detection — not a full
+automated import of every available year for the MVP.
+
+Columns: `id`, `region` (one of the report's nine zones — we only load `CANARIAS`),
+`dust_type` (`african` / `biomass_burning` / `european_sulfate`), `start_date`,
+`end_date`, `source_report` (e.g. `episodiosnaturales2020`).
+
+**What we found opening the 2020 report** (`episodiosnaturales2020_tcm30-529865.pdf`,
+306 pages): every monthly chapter opens with a table with one column per region and one
+row per dust type; each cell holds one or more day ranges for that month. For February,
+`AFRICANOS` × `CANARIAS` lists two ranges: `1-20` and `22-29`. The report's own text
+singles out the 22-24 sub-period as the most intense:
+
+> "En febrero el episodio más destacado fue el de los días 22-24, que afectó a
+> Canarias, con fuertes vientos de componente este que dieron lugar a una intensa
+> irrupción de polvo sahariano."
+
+So the February 2020 episode is confirmed in the official record.
+
+**Important caveat:** the report's `CANARIAS` column covers the whole archipelago from
+a handful of regional background stations — it is not broken down per island. Our own
+detection (see the episode definition below) is per island. A match against
+`official_episodes` can only ever confirm "some island in Canarias had an episode that
+month," not which one.
+
+**Why scoped down:** the table layout is not consistent enough across report years to
+parse reliably with a generic script — columns do not align at fixed character
+positions, and a cell can hold one to three day ranges. For the MVP we hand-enter the
+relevant Canarias ranges (starting with February 2020). A general PDF-table parser for
+all available years (2013–2025) is a phase-2 task if we end up needing full automated
+validation.
+
+## 2026-11-26 — Enums for closed-set columns, and a new `stations.station_area`
+
+**Decision:** map `island`, `station_type`, `dataset`, `data_status` and `dust_type` to
+Python `Enum` classes (SQLAlchemy creates a native Postgres `ENUM` type for each), instead
+of plain strings. The database itself then rejects any value outside the closed set,
+instead of relying on application code to behave.
+
+Checked the real values first, in `data/raw/canarias_pm10_samplingpoints.csv` (the EEA
+sampling-point metadata for Canarias, 60 rows): `AirQualityStationType` is one of
+`industrial` / `traffic` / `background`, but 4 of the 60 rows have none recorded — so
+`stations.station_type` stays **nullable**.
+
+**Added `stations.station_area`** (EEA's `AirQualityStationArea`: `urban` / `suburban` /
+`rural-regional` / `rural-nearcity`), not originally planned. Every one of the 60 rows has
+it (no nulls), and it matters for the project's own analysis: a `rural-regional` station is
+more representative of a large-scale Saharan dust event than an `urban`/`traffic` one,
+which picks up more local pollution. `station_type` alone does not capture that.
+
+**Left as plain strings, deliberately:** `region` (always `"CANARIAS"` for the MVP — an
+Enum for a column we only ever write one value to would be designing for scope we are not
+building yet), `definition_version` (meant to grow every time the detection rule changes;
+an Enum would force a migration on every change) and `source_report` (a new value every
+year, e.g. `episodiosnaturales2021`).
+
+## 2026-11-26 — `measurements.validity`, and why `value` is nullable
+
+**Found while checking real data before running Alembic:** the EEA parquet files carry
+their own `Validity` code per row (1 = valid, -1 seen so far = not valid). When
+`Validity = -1`, `Value` is not a real reading — it is the sentinel `-999`. Checked 15
+files (853k rows): ~5.3% of rows are this sentinel. Loading `-999` as a real µg/m³ value
+would silently poison any mean or episode threshold.
+
+**Decision:** add `measurements.validity` (the raw EEA code, kept as-is — same reasoning
+as `dataset`: never lose the source's own provenance), and make `value` nullable. The
+ingestion code converts the `-999` sentinel to `NULL` before inserting, instead of storing
+it as a number. `validity` is NOT an Enum: the EEA's documented code list has more values
+than we have evidence for in our own data so far (we have only seen `1` and `-1`); storing
+the raw int keeps us from blocking ingestion on a code we have not catalogued yet.
+
+**Out of scope for the schema:** detecting a *saturated* sensor (a valid-but-implausible
+reading, e.g. pegged at the sensor's ceiling for hours) is not something the `Validity`
+code captures — EEA considers it a valid reading. That is application logic (part of
+episode detection), not a column we can add here.
+
+**Also checked, no change:** CAMS's own GRIB missing-value sentinel
+(`3.4028234663852886e+38`, the float32 max) is an ingestion-time check, not a schema
+concern — `cams_forecasts` has no per-row validity code to preserve, there is nothing to
+store besides the already-clean value.
+
+## 2026-11-26 — Stations ingestion: source of truth, and 3 more nullable columns
+
+**Found while building `calima-ingest stations`:** the 3 local files with station
+data disagree on which stations exist, because each is a snapshot taken at a
+different time and the network itself changes (stations open, close, get replaced):
+
+| Source | Stations | Has |
+|---|---|---|
+| `data/raw/eea_pm10/*.parquet` (the hourly measurements, 2013-now) | **56** | nothing but the code |
+| `canarias_pm10_samplingpoints.csv` (EEA station registry) | 52 | `eea_code`, `altitude_m`, `station_type`, `station_area` |
+| `canarias_station_coordinates.csv` (from the MITECO 2024 shapefile) | 51 | `name`, coordinates, its own `eea_code` |
+
+**Decision:** the measurement archive drives the table - every station code with
+measurement data gets a row, because `measurements` will have a foreign key to
+`stations`. The two metadata files only fill in attributes where they can. This
+means some rows are missing data no local file has:
+
+- **2 stations** (`35002003`, a new station reporting since 2025; `38024001`,
+  2021-2022 only) have no `eea_code`/`station_type`/`station_area`/`altitude_m` at
+  all. **9 stations** are missing just `station_area`/`station_type`/`altitude_m`.
+  Made `eea_code`, `altitude_m` and `station_area` nullable (`station_type` already
+  was) rather than invent a value - same reasoning as `measurements.validity`.
+- **`canarias_pm10_samplingpoints.csv` has a `Longitude`/`Latitude` column that is
+  empty for all 60 of its rows** - this EEA vocabulary export does not actually carry
+  coordinates, despite the column being there. `canarias_station_coordinates.csv` is
+  the only local source that does, and it is missing for 7 of our 56 stations.
+- For those 7, fall back to another station's coordinates in the same municipality
+  (first 5 digits of `station_code`) when one exists in
+  `canarias_station_coordinates.csv` - closer to the truth than a town-centre lookup,
+  and needs no external source. Only `38024` (Los Llanos de Aridane, La Palma) has no
+  station there at all; for that one municipality, used the town's own coordinates
+  (checked the EEA's live `metadata.csv` extract and its ArcGIS station service
+  first - neither has this station either; the service returned a 502 at the time of
+  checking).
+- **`name`** stays non-nullable: falls back to `eea_code`, then to `station_code`,
+  so every row has *something* displayable, clearly a placeholder rather than a
+  fabricated real name.
+
+**`island`:** assigned by nearest-centroid (7 hardcoded island centroids) instead of
+mapping INE municipality codes by hand, to avoid misremembering a code. Verified
+against every station name in `canarias_station_coordinates.csv` (e.g. "ARRECIFE" ->
+lanzarote, "SS GOMERA" -> la_gomera) - all 51 matched.
+
+**Idempotency:** `calima-ingest stations` upserts by `station_code`
+(`INSERT ... ON CONFLICT DO UPDATE`), so re-running it after a new EEA download just
+refreshes existing rows and adds any newly-measured station.
+
+## 2026-11-26 — Backfilling `altitude_m` from Open-Elevation
+
+**Decision:** added `calima-ingest backfill-altitude`, which fills `altitude_m` for
+any station that has none, by looking up the terrain elevation at that station's own
+stored coordinates via [Open-Elevation](https://www.open-elevation.com/) - a free,
+no-API-key elevation service. It sends every station missing an altitude in a single
+batched request, and retries on network errors (`urllib`, no new dependency).
+
+**Why not just leave it NULL:** `canarias_pm10_samplingpoints.csv` is the only local
+source with altitude, and 9 of our 56 stations aren't in it (see the stations
+ingestion decision above). For 7 of those 9 we do have real coordinates (from
+`canarias_station_coordinates.csv`), so the terrain elevation there is a genuine,
+checkable value, not a guess - same precision level as the location point itself.
+For the 2 stations whose coordinates are already an approximation (a municipality
+sibling or the town centre - see above), the backfilled altitude inherits that same
+approximation; it is not claimed to be the real sensor height.
+
+**Idempotency:** the command only looks up stations where `altitude_m IS NULL`, so a
+station already filled in - by this command or by a future, more precise source - is
+never overwritten, and re-running after no changes makes no network call at all.
+
+## 2026-11-27 — Measurements ingestion: dataset tag, batching, and the file-overlap finding
+
+**Decision:** added `calima-ingest measurements`, which loads every row from
+`data/raw/eea_pm10/*.parquet` (121 files, one per station, 5,468,972 rows read) into
+`measurements`, upserting by `(station_code, start_utc)`.
+
+**`dataset` is hardcoded to `Dataset.VERIFIED`:** checked the EEA's own `Verification`
+column across all 121 local files - it is `1` (verified) for every single row. This
+confirms all we have downloaded so far is the verified dataset (matches `CLAUDE.md`'s
+own description). `Dataset.UP_TO_DATE` (the current year's preliminary, unverified data)
+is a separate EEA download not fetched yet; ingesting it is a later task, not part of
+this command.
+
+**Batching, not row-by-row:** at this volume (5.47M rows), inserting one row at a time
+(the pattern used for the 56 `stations` rows) would take far too long. Rows are grouped
+into one multi-row `INSERT ... ON CONFLICT DO UPDATE` per 5,000 rows (`itertools.batched`,
+Python 3.12), committed once per source file - still the same safe upsert, just sent in
+bulk. 5,000 rows x 5 columns stays well under Postgres's bind-parameter limit.
+
+**Found while verifying the real count:** the final row count (5,453,807) is 15,165 rows
+*lower* than the rows actually read (5,468,972). Traced it to station codes that have
+more than one source file - e.g. `SP_38038025_10_46.parquet` and `SP_38038025_10_A.parquet`
+are both station `38038025`, just different EEA "process" codes (the last segment of
+`Samplingpoint`, which we deliberately ignore - see `ingestion/stations.py`). Where two
+files cover the same hour for the same station, the second file's upsert simply
+overwrites the first's - expected, not a bug, and the final per-station count (56,
+matching every known station) confirms no station was lost in the process.
+
+**Idempotency:** ran the command twice against the real database; the row count was
+identical both times (5,453,807).
+
+## 2026-11-27 — `episode_islands`: one episode can span several islands
+
+**Found while designing the episode-detection logic:** the original plan (see "Episode
+definition v1" below) detects island-by-island - a day qualifies when N+ stations on the
+*same* island are above the threshold. The question that came up: if the same real dust
+mass crosses from one island to another over several days (e.g. Lanzarote on days 1-3,
+then El Hierro on days 3-5, with Lanzarote already clear by day 5), is that one episode or
+two?
+
+**Decision:** one episode can affect several islands, and each island's own active date
+range within that episode can differ from the episode's overall range. Modelled as a
+separate many-to-many table, `episode_islands` (`episode_id` FK, `island`, `start_date`,
+`end_date` - natural key `(episode_id, island)`), rather than a single `island` column on
+`episodes`. A single column cannot represent "this episode touched 2 islands with
+different sub-ranges each" - a join table can, with one row per island actually affected.
+
+**What this means for the detection algorithm:** merging qualifying (island, day) cells
+into one episode is no longer "group consecutive days within one island" alone - it also
+needs to merge across islands that are geographically close enough that the same dust mass
+plausibly reached both (a connected-components problem: two qualifying island-day cells
+belong to the same episode if they are linked by same-island-consecutive-day steps or
+neighbouring-island-overlapping-day steps). "Neighbouring" is derived from the island
+centroid distances already in `ingestion/stations.py` (`ISLAND_CENTROIDS`), with a
+distance threshold, rather than a hand-written list of island pairs - this is a modelling
+simplification (we cannot track the real physical air mass), not a guarantee that two
+geographically close qualifying periods are actually the same event; documented here as a
+known limitation, not hidden in the code.
+
+**`episodes` itself is unchanged:** `peak_value`/`peak_station_code` still describe the
+single highest reading across the whole episode, regardless of how many islands it
+touched - that summary does not need to be per-island.
+
+## 2026-11-27 — CAMS forecasts: nearest grid cell, not bilinear
+
+**Decision:** `calima-ingest cams-forecasts` extracts each station's forecast from the
+**nearest** CAMS grid cell (0.4 degrees, ~44 km), not bilinear interpolation, confirmed
+with a real comparison rather than picked from theory alone.
+
+**The test:** compared both methods for El Hierro's station (the smallest island, closest
+to its grid cell's edge - see the diagram in the chat log) during the February 2020
+episode. On calm days the two methods were within ~1 ug/m3 of each other. On the episode's
+peak days, bilinear read **12-16% lower** than nearest every time (e.g. 25 Feb: nearest
+182.2 ug/m3, bilinear 152.3 ug/m3).
+
+**Why nearest wins for this project:** bilinear blends in the station's grid cell plus up
+to 3 neighbouring cells, weighted by distance. For a small island near a cell edge, at
+least one of those neighbours is open ocean with less dust - so bilinear systematically
+dilutes the real peak with a cell that has nothing to do with what is happening over the
+island. Nearest avoids mixing in an unrelated neighbour, at the cost of being "blocky"
+(a sharp jump at cell boundaries instead of a smooth gradient).
+
+**Known limitation, not hidden:** this is a real tradeoff, not a free win - nearest can
+also be wrong when a station sits near an edge and its nearest cell happens to undershoot.
+We are not storing bilinear in the database for now (it would double `cams_forecasts`
+and need a schema change, `(station_code, run_time, lead_time_hours, method)` as the key),
+but the comparison script is proven. Open question, to revisit when the "Precisión del
+pronóstico" page is built: compute bilinear on demand there, or commit to storing both
+methods so the choice is transparent to whoever reads the result.
+
+**Units:** confirmed the real NetCDF file carries `pm10` in kg/m3 (not ug/m3) - converted
+with `* 1_000_000_000` at ingestion time, matching what `docs/data-sources.md` already
+flagged as needing confirmation.
+
+## Episode definition v1
+
+A day where the daily mean PM10 is above the threshold at N or more stations on the
+same island (see `CLAUDE.md`, Domain notes). The exact threshold and N are set when the
+detection logic is written, not fixed here. Versioned via `episodes.definition_version`
+so a later change to the rule does not silently rewrite history.
+
+**Threshold 50 ug/m3 (EU daily limit), N = ceil(50% of that island's stations), never
+below 1.** Checked against real station counts per island (1 to 22) - this keeps El
+Hierro (1 station) from being structurally unable to ever qualify.
+
+**Known limitation, found while reviewing the results:** 34 of 239 detected episodes
+touch only La Gomera, and all of them are marginal (peak 50-103 ug/m3, vs. 50-1795 ug/m3
+across every episode - the big, genuinely severe, archipelago-wide events always include
+the eastern islands too). This is not dust skipping the east - it is that La Gomera's N
+is 1 (it only has 2 stations), so a single station's local spike is enough to count,
+while Lanzarote needs 2 of 4 and Fuerteventura 3 of 5. v1 cannot tell real Saharan dust
+apart from local pollution (see the "Domain notes" refinement already planned: using
+CAMS's dust fraction). Not fixed now - documented so the Historial page's low-peak,
+single-island rows are not mistaken for a real archipelago-wide calima day.
+
+## 2026-11-27 — Forecast verification: daily means, and how a "lead time" maps to a day
+
+**Decision:** bias, MAE, POD and FAR compare CAMS against stations at **daily-mean**
+granularity, not hourly - same reasoning as nearest-vs-bilinear: a 44 km grid cell was
+never trying to predict one exact hour at one exact point, so hourly comparison would
+judge CAMS on something it never claimed to resolve. POD/FAR reuse the episode
+definition's own 50 ug/m3 threshold - one definition of "dust day" everywhere, not two.
+
+**A "24h/48h/72h lead time" is 8 forecast points, not 1:** CAMS runs once a day (00 UTC)
+with lead times every 3 hours. "The forecast for tomorrow, made today" is the 8 points
+at lead 24,27,...,45h (all the ones whose valid_time falls on that day) - averaged into
+one daily value, the same way the station side is averaged from 24 hourly readings.
+48h/72h buckets shift by one/two more days (48-69h, 72-93h).
+
+**Known limitation:** the 72h bucket only has 1 of those 8 points (lead=72 itself) in
+our data, because CAMS is only downloaded out to a 72h lead (see the CAMS gotchas
+table) - never requested 75-93h. Its daily average is a single 3-hourly reading, not an
+8-point mean like the other two buckets - noisier by construction, not a bug.
+
+**Verified against the real database, 2018-2025:** bias ranges roughly -16 to +7 ug/m3
+depending on year and lead time (CAMS mostly underpredicts, except 2024), MAE 10-20
+ug/m3, POD 0.2-0.8, FAR 0.1-0.6 - plausible numbers, no crashes or NaNs outside the
+documented all-calm edge case.
+
+## 2026-11-28 — Episode detail: Time Bar component, not the classic TimeSlider widget
+
+**Decision:** the time-lapse on the episode detail page (`/episodio/:id`) uses the
+**Time Bar** web component (`<arcgis-time-bar>`, package `@arcgis/map-components`),
+attached to our existing classic `MapView` via its `view` property - not the classic
+`TimeSlider` widget originally planned.
+
+**Why:** `TimeSlider` (`@arcgis/core/widgets/TimeSlider.js`) has been deprecated since
+SDK version 5.0, which is exactly the version already installed (`@arcgis/core@^5.2.9`).
+Esri's own docs point to the Time Bar as its replacement. The Time Bar is normally shown
+nested inside the newer `<arcgis-map>` web component, but it also exposes a standalone
+`view` property, which lets it attach to a classic, manually-created `MapView` instead -
+so this did not require rewriting `map.ts`/`episode-detail.ts` to the declarative
+`<arcgis-map>` component ecosystem.
+
+**Neither widget filters the map by itself.** `GeoJSONLayer.timeInfo` (`startField:
+"day"`) only tells ArcGIS the layer *has* a time dimension. Filtering what is actually
+drawn is manual in both the old and new approach: on every `arcgisPropertyChange` event
+where `timeExtent` changed, we set `layerView.featureEffect = { filter: { timeExtent },
+excludedEffect: "grayscale(100%) opacity(10%)" }` ourselves. Dimming (not hiding) the
+other days was a deliberate choice so the episode's full path across islands stays
+visible while the current day is highlighted.
+
+**New dependencies:** `@arcgis/map-components` and `@esri/calcite-components` (the Time
+Bar's buttons/popovers are built with Calcite). Both pinned to versions matching the
+already-installed `@arcgis/core@5.2.9` (Calcite per its declared peer dependency,
+`^5.2.1`).
+
+**Production build gotcha:** `ng build` fails with `No loader is configured for ".woff2"
+files` unless Angular is told how to bundle the Time Bar's font files - added `"loader":
+{ ".woff2": "file" }` to `angular.json`'s build options and the two packages' CSS
+(`@esri/calcite-components/main.css`, `@arcgis/map-components/main.css`) to
+`styles.scss`, exactly as Esri's own Angular setup guide describes. This is an
+Esri-documented, not improvised, fix.
+
+**Bundle size grew past the existing budget** (2.76 MB raw / ~585 kB gzipped total,
+versus the old 1 MB error budget) - raised `angular.json`'s initial bundle budget to
+2 MB warning / 3 MB error to match. `@arcgis/core` was already the dominant cost before
+this change (every route is eagerly bundled, nothing is lazy-loaded yet); Time Bar +
+Calcite made an existing problem more visible rather than creating a new one.
+**Deferred, not fixed:** lazy-loading the `map` and `episodio/:id` routes (via Angular's
+`loadComponent`) so this weight is only paid by visitors who actually open a map page -
+worth doing as part of a later "polish" pass, not today's scope.
+
+## 2026-11-29 — Ingesting EEA's up-to-date feed for the Now page
+
+**Problem:** the EEA *verified* PM10 archive (`data/raw/eea_pm10/*.parquet`, dataset
+`VERIFIED`) is what every page has used so far, but its latest row in our database was
+**2026-01-01** - EEA's verification process lags by roughly a year. A "Now" page built
+on it would show January data and call it current, which contradicts the project's own
+honest-framing principle (see the README).
+
+**Decision:** ingest a second EEA stream, `up_to_date` (EEA's own E2a dataset - near
+real-time, not yet verified; `dataset: 1` in the EEA download API's `ParquetFile/urls`
+request - confirmed in `spikes/05_eea_up_to_date.ipynb`, every row tagged
+`Verification=3`). Downloaded by `spikes/src/spikes/download_eea_utd.py`, one parquet
+per Canarias station, into `data/raw/eea_pm10_utd/`. Ingested by the new
+`calima-ingest measurements-up-to-date` command, tagged `Dataset.UP_TO_DATE`. In
+production this needs to be scheduled to re-run regularly (see CLAUDE.md's "run on a
+schedule") - not set up yet, today's run was manual.
+
+**Unlike `download_cams.py`, this script always re-downloads and overwrites every file**
+instead of skipping ones that already exist. "Up to date" means the file's own content
+changes every time EEA has a new hour of data - a file that "already exists" is exactly
+the one that is stale. Idempotent here means "running it twice in a row gives the same
+result" (the latest snapshot), not "never touch a file twice."
+
+**Upsert precedence - verified always wins, never the other way round.**
+`(station_code, start_utc)` is `measurements`'s primary key, so a verified and an
+up-to-date reading for the same hour cannot coexist as two rows; once EEA eventually
+verifies a batch of 2026 data, the verified version has to be able to replace the
+up-to-date placeholder, but an up-to-date download must never be allowed to downgrade an
+already-verified reading. Implemented with a conditional `ON CONFLICT ... DO UPDATE ...
+WHERE` clause (not a plain unconditional upsert, which is what `ingest_measurements`
+still uses for VERIFIED-after-VERIFIED and would be unsafe to reuse as-is for a second,
+less trustworthy source):
+
+```python
+where=(Measurement.dataset != Dataset.VERIFIED) | (stmt.excluded.dataset == Dataset.VERIFIED)
+```
+
+i.e. "update unless the existing row is verified and the incoming one is not."
+Verified-against-the-real-database by hand: forced a fake `UP_TO_DATE` row at a known
+`VERIFIED` timestamp (rejected, value unchanged) and a real `VERIFIED` row at a known
+`UP_TO_DATE` timestamp (accepted, value and dataset both updated).
+
+**One station code the up-to-date feed returns, `35016015`, is not in our `stations`
+table** - and not in either metadata source (`canarias_pm10_samplingpoints.csv`,
+`canarias_station_coordinates.csv`) either, so we have no coordinates to place it on a
+map. `ingest_measurements-up-to-date` skips rows for any station code not already known,
+logging which ones, rather than guessing a location or crashing on the foreign key. Only
+1 of the 49 Canarias stations the feed returned was affected. Revisit if/when this
+station gets real metadata published.
+
+## 2026-11-29 — Bundle budget raised again, for real this time: route lazy-loading is overdue
+
+**What happened:** the Now page (`/`) reuses the same `@arcgis/core` map stack as
+`episode-detail` and `map`, so it shouldn't add much - but it is the first page to use a
+`popupTemplate`, which pulls in the Popup widget's own code. The production build grew
+from 2.76 MB to **3.30 MB**, past the 3 MB error budget raised just yesterday (see the
+2026-11-28 entry).
+
+**Decision:** raised `angular.json`'s initial bundle budget again, to 3 MB warning / 4 MB
+error, matching the same reasoning as yesterday - an honest number, not a arbitrarily
+large one to stop the warnings.
+
+**Not deferring the deferral this time:** every route (`now`, `stations`, `map`,
+`historial`, `episodio/:id`) is still eagerly bundled together, so every visitor
+downloads all of them regardless of which page they open - including the ~700 kB
+transfer size that `@arcgis/core` and its Popup/Legend/Time Bar widgets add. Raising the
+budget twice in two days is a sign this is no longer a "nice to have": lazy-loading each
+route (Angular's `loadComponent`) should be the next infra task, before a third page adds
+to this same number again.
+
+## 2026-11-29 — The Now page needs its own color scale, not episode detail's
+
+**Problem (flagged by María):** the Now page originally reused episode detail's PM10
+color scale (0 / 50 / 150 / 500 µg/m³ - clear air, the EU daily limit, and two levels of
+extreme episode). That scale is right for looking at an actual episode, but wrong for
+"what does a normal day look like": checked against the real database, only **10 of 239
+episodes since 2013** ever reached a peak of 500+ µg/m³, and the median station-day
+across the whole dataset is **~19 µg/m³** (mean 26, p90 45, p99 158). On an ordinary day,
+nearly every station would render as the scale's first color, with no way to tell a calm
+10 µg/m³ day from a 45 µg/m³ day already brushing the WHO guideline.
+
+**Decision:** the Now page gets its own scale, anchored to the WHO/EU reference values
+already documented in CLAUDE.md rather than to the episode scale's thresholds:
+
+```
+0 µg/m³   → #2E7D32 (green)        "clear"
+20 µg/m³  → #9E9D24 (olive)        historical median
+45 µg/m³  → #F9A825 (amber)        WHO daily guideline
+50+ µg/m³ → #D84315 (red-orange)   EU daily limit
+```
+
+A different palette from episode detail's (which stays orange-to-purple) on purpose, so
+the two pages' colors are never read as the same scale. Episode detail's scale is
+unchanged - it is still the right one for its own purpose.
+
+## 2026-11-30 — Missing `@arcgis/core` theme CSS, found while moving the legend into the map
+
+**What happened:** moving the Now page's legend from beside the map (flex row) into the
+map itself (`view.ui.add(legend, 'bottom-right')`) and trying to confirm the Zoom widget
+was visible surfaced that we had never imported `@arcgis/core`'s own base CSS
+(`@arcgis/core/assets/esri/themes/light/main.css`) - only Calcite's and
+`@arcgis/map-components`'s. Without it, `view.ui`'s corner containers have no
+positioning CSS, so anything added via `view.ui.add()` (the legend, and apparently
+`MapView`'s own default Zoom widget, which has been there the whole time) rendered as
+plain unstyled elements stacked below the map in normal document flow instead of
+floating over it - easy to miss since nothing looked "broken," just unstyled and
+misplaced. Added the missing import to `styles.scss`; `Now`'s own explicit `new
+Zoom({view})` was then removed again - it had only seemed necessary because the
+already-there default one was invisible for the same CSS reason.
+
+**A second, unrelated bug surfaced at the same time:** with every element in the app
+genuinely transparent (checked via computed styles) and the browser pane's OS/browser
+preference set to dark, Chrome's default canvas fill painted the whole page black -
+nav, hero, everything - once nothing above it happened to set an opaque background.
+Fixed by pinning `html, body { background: white; color-scheme: light; }` in
+`styles.scss`: the app has no dark theme, so it should never silently follow the OS
+preference into an unstyled dark page.
+
+**Bundle grew again** (3.31 MB -> 3.66 MB) from the newly-added theme CSS - still under
+the 4 MB error budget, no action taken, but logged per the pattern of the last two
+entries: every real UI feature gets bundled into one eager chunk, and lazy-loading
+routes is only becoming a bigger gap.
+
+## 2026-12-01 — Now page: a visible loading state, one fetch instead of two, a readable popup
+
+**Problem (reported by María, reproduced live):** the Now map's load sequence - fetch
+stations, parse two GeoJSONLayers from them, initialize WebGL, fetch basemap tiles from
+Esri - takes a real few seconds, and the `.map` div rendered fully blank with zero
+indication anything was happening in the meantime. Caught it directly in a fresh tab:
+a plain grey box, no error, nothing - exactly what "broken" looks like from outside.
+
+**Decision:** track a `mapLoading` signal (starts `true`), resolve it once
+`view.when()` resolves (the promise that means the view can actually draw, not just that
+it exists), and show a "Cargando mapa..." overlay until then. Wrapped the whole
+`ngAfterViewInit` body in a `try/catch` too - previously a failed `fetch` threw with no
+handler, silently leaving the blank state forever with no feedback at all. A
+`mapLoadError` signal now shows an explicit message instead.
+
+**Also fixed: two GeoJSONLayers were independently fetching the exact same
+`/stations/current` response.** Each `GeoJSONLayer` does its own network fetch, so
+pointing `currentLayer` and `staleLayer` at the same URL downloaded the same ~56 rows
+twice per page load. Now fetched once, turned into a `Blob` URL
+(`URL.createObjectURL`), and both layers point at that instead - revoked in
+`ngOnDestroy`.
+
+**Popup rewritten for readability** (María's spec): "Estación de medición {name}" as the
+title, then "Última medición", "Valor PM10" with a plain-language level, and the
+dataset tag last, smaller. The level (`bajo`/`moderado`/`elevado`/`alto`) is computed
+**server-side** (`pm10_level()` in `routers/stations.py`), using the same 0/20/45/50
+boundaries as the Now page's own color scale, so there is exactly one place that defines
+what "elevado" means, not a duplicate Arcade expression trying to match it.
+
+**María's idea to also show the CAMS prediction in the same popup is a good one, not
+done:** `cams_forecasts` is only ingested through 2025-12-31 (the historical backfill
+goes backward to 2015, not forward to today) - showing it now would read "sin dato" for
+nearly every station. Needs its own, separate ingestion of CAMS's current/latest run,
+which does not exist yet.
+
+**Her custom font wasn't rendering either:** `font-family: 'Merriweather', serif` in
+`app.scss` only names a font - it does not load it. Without the actual font file
+(nothing in `index.html` referenced it), the browser silently fell back to the generic
+`serif` in the stack, which looks closely enough like a normal serif font that nothing
+seemed obviously wrong. Added the real Google Fonts `<link>` tags for Merriweather to
+`index.html`.

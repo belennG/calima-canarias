@@ -1,0 +1,48 @@
+[project]
+name = "calima-api"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Maria Belen Gatti", email = "mbelen.gatti@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.0",
+    "geoalchemy2>=0.21.0",
+    "netcdf4>=1.7.5.1.post1",
+    "pandas>=3.1.1",
+    "psycopg[binary]>=3.3.9",
+    "pyarrow>=26.0.1",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.9",
+    "typer>=0.29.3",
+    "uvicorn[standard]>=0.54.0",
+    "xarray>=2026.9.0",
+]
+
+[project.scripts]
+calima-ingest = "calima_api.ingestion.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.15.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+extend-exclude = ["alembic"]  # Alembic's own generated migration scaffolding, not hand-written code
+
+[tool.ruff.lint]
+extend-select = ["I"]  # isort-style import sorting, on top of ruff's default rules
+ignore = [
+    "B008",   # FastAPI's dependency injection calls Depends() in argument defaults by design
+    "DTZ003", # This project's timestamp columns are naive on purpose (see models.py) - utcnow() matches them
+]

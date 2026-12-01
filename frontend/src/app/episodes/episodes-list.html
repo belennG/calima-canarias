@@ -1,0 +1,56 @@
+<div class="page">
+@if (episodeList() === null) {
+  <p>Cargando episodios...</p>
+} @else {
+  <h1>Episodios ({{ filteredEpisodes().length }} de {{ episodeList()!.episodes.length }})</h1>
+
+  <div class="card">
+  <div class="filters">
+    <label>
+      Año
+      <select (change)="selectedYear.set($any($event.target).value || null)">
+        <option value="" [selected]="selectedYear() === null">Todos</option>
+        @for (year of availableYears(); track year) {
+          <option [value]="year" [selected]="selectedYear() === year">{{ year }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      Isla
+      <select (change)="selectedIsland.set($any($event.target).value || null)">
+        <option value="">Todas</option>
+        @for (island of availableIslands(); track island) {
+          <option [value]="island">{{ formatIsland(island) }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Inicio</th>
+        <th>Fin</th>
+        <th>Islas</th>
+        <th>Pico (µg/m³)</th>
+        <th>Estación del pico</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (episode of filteredEpisodes(); track episode.id) {
+        <tr>
+          <td>{{ episode.start_date }}</td>
+          <td>{{ episode.end_date }}</td>
+          <td>{{ formatIslands(episode.islands) }}</td>
+          <td>{{ episode.peak_value | number: '1.0-1' }}</td>
+          <td>{{ episode.peak_station_code }}</td>
+          <td><a class="map-link" [routerLink]="['/episodio', episode.id]">Ver mapa</a></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  </div>
+}
+</div>

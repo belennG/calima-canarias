@@ -571,3 +571,42 @@ already in use: `B008` (FastAPI's `Depends()` in argument defaults is how its de
 injection is meant to be written) and `DTZ003` (this project's timestamp columns are
 naive UTC on purpose - see `measurements.start_utc` in `models.py` - so
 `datetime.utcnow()` is the correct call, not an oversight).
+
+## 2026-12-01 — The basemap only broke in the real production build: raster tiles instead of a named vector basemap
+
+**First deploy, map blank in production (both Now and episode detail), working fine in
+`ng serve`:** the console showed `@arcgis/core/layers/VectorTileLayer` failing to load
+("World Topo") and a generic `TypeError: e[n] is not a function` inside
+`RemoteClient.js` - `@arcgis/core`'s web-worker communication bridge. Reproduced locally
+by serving the actual `ng build` output (not the dev server) with a plain static file
+server: confirmed the bug is specific to Angular's production (minified) build, not to
+Netlify or to anything data/CORS-related.
+
+**Root cause: `@arcgis/core` ships pre-minified from npm.** Running Angular's esbuild
+minifier over it a second time breaks the internal dispatch its worker bridge relies on.
+Confirmed by building with `optimization: false`: the map worked, but that setting also
+collapses Angular's route-based lazy-chunk-splitting (almost the entire app - 970+
+chunks - loads upfront instead of only the current route), so it is not viable as a fix.
+
+**Ruled out before landing on the fix:**
+- Swapping the named basemap (`'topo-vector'` → `'topo'`) does not help - Esri has moved
+  essentially all of its named "classic" basemap styles onto the same vector-tile
+  pipeline, so the layer that fails is identical either way (same title, same id).
+- An Esri Community thread for a similar-looking error
+  (https://community.esri.com/en/discussion/1709045) got an official reply blaming an
+  Angular 20.x limitation, fixed in Angular 21.1.2+. Not applicable here - this project
+  is already on Angular 22.3.0 and the bug still reproduces, so whatever that fix
+  addressed is a different underlying cause than ours.
+- Switching the Angular build to the legacy Webpack-based builder
+  (`@angular-builders/custom-webpack` + `@angular-devkit/build-angular`, confirmed still
+  Webpack-backed in v22.3.0) would have worked, matching Esri's own historical Angular
+  guide, but is a much bigger change (new dependencies, a different build pipeline) for
+  a problem that has a much smaller fix.
+
+**Fix: build the basemap from a classic raster `TileLayer`
+(`World_Topo_Map/MapServer`) wrapped in a `Basemap`, instead of asking for a named
+basemap string.** Raster tiles are images - no vector-style parsing, no worker RPC
+call that minification can break. Confirmed with the real minified production build,
+console clean on both the Now and episode detail maps. No new dependencies, no build
+configuration changes. The PM10 station data-visualization layers are unaffected -
+`GeoJSONLayer` never used the broken code path.

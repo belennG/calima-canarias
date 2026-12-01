@@ -1,37 +1,38 @@
-// The whole page, not just the title - a banner behind the h1 alone looked like an
-// afterthought once the map below it sat on plain white.
 :host {
   display: block;
-  background: linear-gradient(180deg, #fdd835, #f9a825);
-  padding: 1.5rem;
 }
 
 .hero {
-  color: #3e2200;
+  background: white;
+  border-bottom: 1px solid var(--color-border);
+  padding: 2rem 1.5rem 1.5rem;
   margin-bottom: 1.5rem;
 
   h1 {
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 2.25rem;
-    margin: 0 0 0.5rem;
+    font-size: 2.1rem;
+    margin: 0 0 0.6rem;
   }
 
   p {
     margin: 0;
-    max-width: 60rem;
-    color: #3e2200;
+    max-width: 42rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
   }
 }
 
 .map-wrapper {
   position: relative; // ancla el overlay de "Cargando mapa..." sobre el mapa
+  margin: 0 1.5rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
 }
 
 .map {
   width: 100%;
   height: 500px; // mismo approach que en Map, ver su comentario
-  border-radius: 8px;
-  overflow: hidden; // para que el mapa respete el border-radius del contenedor
   background: #e8e8e8; // visible mientras el mapa real todavía no pintó nada
 }
 
@@ -41,7 +42,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #555;
+  color: var(--color-text-muted);
   font-size: 0.95rem;
   pointer-events: none; // no bloquea el zoom/drag una vez que el mapa ya respondió a clicks
 
@@ -55,6 +56,7 @@
 // own background since the view's UI corners are transparent by default.
 arcgis-legend {
   background: white;
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
   max-width: 220px;
 }

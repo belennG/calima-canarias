@@ -35,4 +35,10 @@ export class ForecastAccuracy {
   protected formatPercent(value: number | null): string {
     return value === null ? '—' : `${Math.round(value * 100)}%`;
   }
+
+  // The current year's comparison count looks tiny next to full years - flagging it
+  // avoids reading that as a data quality problem rather than a year still in progress.
+  protected isCurrentYear(year: number): boolean {
+    return year === new Date().getFullYear();
+  }
 }

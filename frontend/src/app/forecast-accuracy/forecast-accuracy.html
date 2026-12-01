@@ -1,6 +1,7 @@
 <div class="page">
   <h1>Precisión del pronóstico</h1>
 
+  <div class="card">
   <div class="intro">
     <p>
       Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
@@ -15,6 +16,11 @@
       <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
       <dt>FAR</dt>
       <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
+      <dt>Comparaciones (estación/día)</dt>
+      <dd>
+        Cuántos pares estación-día tienen forecast y observación ese año, sumado sobre
+        todas las estaciones — no son días del año, son días multiplicados por estación.
+      </dd>
     </dl>
   </div>
 
@@ -44,13 +50,18 @@
           <th>MAE (µg/m³)</th>
           <th>POD</th>
           <th>FAR</th>
-          <th>Días comparados</th>
+          <th>Comparaciones (estación/día)</th>
         </tr>
       </thead>
       <tbody>
         @for (metric of selectedMetrics(); track metric.year) {
           <tr>
-            <td>{{ metric.year }}</td>
+            <td>
+              {{ metric.year }}
+              @if (isCurrentYear(metric.year)) {
+                <span class="year-badge">año en curso</span>
+              }
+            </td>
             <td>{{ metric.bias | number: '1.0-1' }}</td>
             <td>{{ metric.mae | number: '1.0-1' }}</td>
             <td>{{ formatPercent(metric.pod) }}</td>
@@ -67,4 +78,5 @@
       <code>docs/decisions.md</code> para el detalle completo de cómo se calcula cada métrica.
     </p>
   }
+  </div>
 </div>

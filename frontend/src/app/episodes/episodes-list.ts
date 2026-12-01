@@ -15,8 +15,10 @@ export class EpisodesList {
   private readonly episodesService = inject(EpisodesService);
   protected readonly episodeList = toSignal(this.episodesService.getEpisodes(), { initialValue: null });
 
-  // null means "every year"/"every island" - no filter applied on that axis.
-  protected readonly selectedYear = signal<string | null>(null);
+  // null means "every island" - no filter applied on that axis. The year starts on the
+  // most recent year with confirmed episodes rather than "every year", since 2026 is
+  // still in progress and showing every year by default buries it under older data.
+  protected readonly selectedYear = signal<string | null>('2025');
   protected readonly selectedIsland = signal<string | null>(null);
 
   protected formatIslands(islands: string[]): string {

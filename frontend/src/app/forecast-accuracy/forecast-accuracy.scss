@@ -31,15 +31,15 @@
 
   button {
     padding: 0.4rem 0.9rem;
-    border: 1px solid #ccc;
+    border: 1px solid var(--color-border);
     border-radius: 4px;
     background: white;
     cursor: pointer;
 
     &.active {
-      background: #333;
+      background: var(--color-primary);
       color: white;
-      border-color: #333;
+      border-color: var(--color-primary);
     }
   }
 }
@@ -52,12 +52,22 @@ table {
 
 th,
 td {
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-border);
   padding: 0.5rem;
   text-align: left;
 }
 
 .note {
   font-size: 0.875rem;
-  color: #555;
+  color: var(--color-text-muted);
+}
+
+.year-badge {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: normal;
 }

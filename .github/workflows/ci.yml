@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (pytest)
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgis/postgis:16-3.6
+        env:
+          POSTGRES_USER: calima
+          POSTGRES_PASSWORD: calima
+          POSTGRES_DB: calima_canarias
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U calima -d calima_canarias"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      POSTGRES_USER: calima
+      POSTGRES_PASSWORD: calima
+      POSTGRES_DB: calima_canarias
+      DB_HOST: localhost
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # Schema is created from the migrations, not assumed to already exist - so CI
+      # proves the migrations themselves work, on a fresh database every run.
+      - name: Run database migrations
+        run: uv run alembic upgrade head
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Run tests
+        run: uv run pytest -q
+
+  frontend:
+    name: Frontend (test + build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test -- --watch=false
+
+      # Only the build needs this - it is baked into the browser bundle either way,
+      # so the value itself is not a secret (see CLAUDE.md on the ArcGIS key), but a
+      # repo secret avoids the key living in a workflow file in plain text.
+      - name: Build
+        run: npm run build
+        env:
+          ARCGIS_API_KEY: ${{ secrets.ARCGIS_API_KEY }}

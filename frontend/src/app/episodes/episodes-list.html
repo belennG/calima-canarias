@@ -1,15 +1,17 @@
+<div class="page">
 @if (episodeList() === null) {
   <p>Cargando episodios...</p>
 } @else {
   <h1>Episodios ({{ filteredEpisodes().length }} de {{ episodeList()!.episodes.length }})</h1>
 
+  <div class="card">
   <div class="filters">
     <label>
       Año
       <select (change)="selectedYear.set($any($event.target).value || null)">
-        <option value="">Todos</option>
+        <option value="" [selected]="selectedYear() === null">Todos</option>
         @for (year of availableYears(); track year) {
-          <option [value]="year">{{ year }}</option>
+          <option [value]="year" [selected]="selectedYear() === year">{{ year }}</option>
         }
       </select>
     </label>
@@ -44,9 +46,11 @@
           <td>{{ formatIslands(episode.islands) }}</td>
           <td>{{ episode.peak_value | number: '1.0-1' }}</td>
           <td>{{ episode.peak_station_code }}</td>
-          <td><a [routerLink]="['/episodio', episode.id]">Ver mapa</a></td>
+          <td><a class="map-link" [routerLink]="['/episodio', episode.id]">Ver mapa</a></td>
         </tr>
       }
     </tbody>
   </table>
+  </div>
 }
+</div>

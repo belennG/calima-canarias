@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,10 +11,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Only the Angular dev server for now; add the deployed frontend's origin once it exists.
+# CORS_ORIGINS is comma-separated so the deployed frontend's origin can be added via
+# .env without touching code - the Angular dev server stays the default for local work.
+cors_origins = os.environ.get("CORS_ORIGINS", "http://localhost:4200").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200"],
+    allow_origins=cors_origins,
     allow_methods=["GET"],
 )
 

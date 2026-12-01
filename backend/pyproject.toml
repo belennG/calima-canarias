@@ -32,4 +32,17 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.15.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+extend-exclude = ["alembic"]  # Alembic's own generated migration scaffolding, not hand-written code
+
+[tool.ruff.lint]
+extend-select = ["I"]  # isort-style import sorting, on top of ruff's default rules
+ignore = [
+    "B008",   # FastAPI's dependency injection calls Depends() in argument defaults by design
+    "DTZ003", # This project's timestamp columns are naive on purpose (see models.py) - utcnow() matches them
 ]

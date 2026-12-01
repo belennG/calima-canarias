@@ -1,3 +1,9 @@
+.page {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
 .filters {
   display: flex;
   gap: 1.5rem;
@@ -12,7 +18,7 @@
 
   select {
     padding: 0.4rem;
-    border: 1px solid #ccc;
+    border: 1px solid var(--color-border);
     border-radius: 4px;
   }
 }
@@ -24,7 +30,17 @@ table {
 
 th,
 td {
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-border);
   padding: 0.5rem;
   text-align: left;
+}
+
+.map-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }

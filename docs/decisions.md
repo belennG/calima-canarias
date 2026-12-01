@@ -532,3 +532,42 @@ which does not exist yet.
 `serif` in the stack, which looks closely enough like a normal serif font that nothing
 seemed obviously wrong. Added the real Google Fonts `<link>` tags for Merriweather to
 `index.html`.
+
+## 2026-12-01 — CI, and building the backend image once in CI instead of on the deploy host
+
+Added `.github/workflows/ci.yml`: a `backend` job (migrations against a fresh PostGIS
+service container, then `pytest` and `ruff`) and a `frontend` job (tests, build), on
+every push and pull request to `main`. Switched the GitHub default branch from
+`spike/data-source` to `main` for this - `main` already contained every commit
+`spike/data-source` had (confirmed with `git merge-base`), so nothing was lost, and a
+CI/CD setup needs one predictable integration branch.
+
+**Decision: build the backend's Docker image in CI and push it to GitHub Container
+Registry (ghcr.io), instead of cloning the repo and running `docker compose build` on
+the DigitalOcean droplet.** The droplet only ever runs `docker compose pull && docker
+compose up -d` against `docker-compose.prod.yml` - no git, no uv, no Python toolchain
+needed there at all, and no risk of the droplet running a half-built or
+dependency-mismatched image. Each image is tagged both `:latest` and with its commit
+SHA, so a specific build can be pinned to, or rolled back to, without rebuilding
+anything.
+
+**`backend/Dockerfile`'s default `CMD` no longer passes `--reload`** - that flag makes
+uvicorn watch files and restart on change, which has no purpose in an immutable,
+already-built image and only costs CPU. `docker-compose.yml` (local dev only) now
+passes it explicitly via its own `command:`, so local hot-reload is unaffected.
+`docker-compose.prod.yml` also drops the `./backend:/app` and `/app/.venv` volumes
+entirely (nothing to live-edit against a pre-built image) and does not publish `db`'s
+5432 port to the host (the `api` container reaches it over the compose network by
+service name; a database port has no reason to be reachable from the public internet).
+
+**`API_BASE_URL` (frontend) and `CORS_ORIGINS` (backend) were hardcoded to
+`localhost`** - harmless locally, but would have silently broken the moment either side
+was deployed to a different origin. Both now read from environment variables (`.env`
+locally, platform env vars in production), defaulting to the local dev values.
+
+**Ruff added**, configured to skip `alembic/` entirely (generated migration scaffolding,
+not hand-written code) and to ignore two rules that conflict with intentional patterns
+already in use: `B008` (FastAPI's `Depends()` in argument defaults is how its dependency
+injection is meant to be written) and `DTZ003` (this project's timestamp columns are
+naive UTC on purpose - see `measurements.start_utc` in `models.py` - so
+`datetime.utcnow()` is the correct call, not an oversight).

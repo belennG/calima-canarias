@@ -62,9 +62,8 @@ def daily_forecast_vs_observed(
 
     Takes already-queried dicts rather than a session, so callers that need this for
     several lead times (metrics_by_lead_time_and_year) query daily_observed_means once
-    and reuse it, instead of re-running an aggregate over every measurement ever taken
-    once per lead time - that redundant re-querying was the entire reason this endpoint
-    took 14s to respond instead of ~5s (see docs/decisions.md).
+    and reuse it across all of them, instead of re-running an aggregate over every
+    measurement ever taken once per lead time.
     """
     return [
         (station_code, day, forecast, observed[(station_code, day)])

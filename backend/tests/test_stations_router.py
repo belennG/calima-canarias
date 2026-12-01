@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from calima_api.models import Dataset, Island, Station, StationArea, StationType
-from calima_api.routers.stations import current_station_to_feature, station_to_feature
+from calima_api.routers.stations import current_station_to_feature, pm10_level, station_to_feature
 
 
 def test_station_to_feature_includes_coordinates_and_properties():
@@ -64,8 +64,10 @@ def test_current_station_to_feature_includes_the_reading_and_its_dataset():
 
     assert feature["geometry"] == {"type": "Point", "coordinates": [-15.445028, 27.897639]}
     assert feature["properties"]["start_utc"] == "2026-11-29T14:00:00"
+    assert feature["properties"]["start_utc_label"] == "29/11/2026, 14:00"
     assert feature["properties"]["value"] == 22.0
     assert feature["properties"]["dataset"] == "up_to_date"
+    assert feature["properties"]["level"] == "moderado"
     assert feature["properties"]["stale"] == 0
 
 
@@ -91,3 +93,14 @@ def test_current_station_to_feature_flags_a_reading_older_than_seven_days_as_sta
     )
 
     assert feature["properties"]["stale"] == 1
+
+
+def test_pm10_level_matches_the_now_page_color_scale_boundaries():
+    assert pm10_level(0) == "bajo"
+    assert pm10_level(19.9) == "bajo"
+    assert pm10_level(20) == "moderado"
+    assert pm10_level(44.9) == "moderado"
+    assert pm10_level(45) == "elevado (cerca del límite diario de la UE)"
+    assert pm10_level(49.9) == "elevado (cerca del límite diario de la UE)"
+    assert pm10_level(50) == "alto (supera el límite diario de la UE)"
+    assert pm10_level(200) == "alto (supera el límite diario de la UE)"

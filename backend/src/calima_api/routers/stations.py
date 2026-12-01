@@ -20,6 +20,19 @@ router = APIRouter()
 STALE_AFTER = timedelta(days=7)
 
 
+def pm10_level(value: float) -> str:
+    """Plain-language reading of a PM10 value, for the popup - same boundaries as the Now
+    page's color scale (docs/decisions.md): the historical median, the WHO daily
+    guideline, and the EU daily limit, not arbitrary cutoffs."""
+    if value < 20:
+        return "bajo"
+    if value < 45:
+        return "moderado"
+    if value < 50:
+        return "elevado (cerca del límite diario de la UE)"
+    return "alto (supera el límite diario de la UE)"
+
+
 def station_to_feature(station: Station, longitude: float, latitude: float) -> dict:
     return {
         "type": "Feature",
@@ -53,7 +66,12 @@ def current_station_to_feature(
             "name": station.name,
             "island": station.island.value,
             "start_utc": start_utc.isoformat(),
+            # ArcGIS's popup auto-formats a Date-typed field using the browser's own
+            # locale (month-first for an en-US browser) - this fixed, day-first string
+            # is what the popup actually displays, independent of that.
+            "start_utc_label": start_utc.strftime("%d/%m/%Y, %H:%M"),
             "value": value,
+            "level": pm10_level(value),
             "dataset": dataset.value,
             # 1 once this station has gone quiet for a while (see STALE_AFTER), else 0 -
             # an int, not a bool, so ArcGIS's definitionExpression can match it

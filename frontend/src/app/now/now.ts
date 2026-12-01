@@ -1,6 +1,8 @@
 import { AfterViewInit, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnDestroy, signal, viewChild } from '@angular/core';
 import EsriMap from '@arcgis/core/Map.js';
+import Basemap from '@arcgis/core/Basemap.js';
 import MapView from '@arcgis/core/views/MapView.js';
+import TileLayer from '@arcgis/core/layers/TileLayer.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
 import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
@@ -125,8 +127,14 @@ export class Now implements AfterViewInit, OnDestroy {
       labelsVisible: true,
     });
 
+    // Classic raster tiles (images), not a named vector basemap - minified production
+    // builds break @arcgis/core's vector-tile worker loading (see docs/decisions.md).
+    const basemapLayer = new TileLayer({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer',
+    });
+
     const map = new EsriMap({
-      basemap: 'topo-vector',
+      basemap: new Basemap({ baseLayers: [basemapLayer] }),
       layers: [currentLayer, staleLayer],
     });
 

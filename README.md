@@ -1,5 +1,7 @@
 # Calima Canarias
 
+[![CI](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml)
+
 Analysis of Saharan dust (calima) episodes in the Canary Islands: recent evolution, how
 accurate the forecasts were, and what the episodes affect (health, aviation). See
 [`CLAUDE.md`](CLAUDE.md) for the full project scope, and [`docs/decisions.md`](docs/decisions.md)
@@ -70,6 +72,34 @@ geoserver/      GeoServer config (workspaces, layers, styles)
 docs/           data-sources.md, decisions.md (short ADRs)
 docker-compose.yml
 ```
+
+## Architecture
+
+Angular frontend on Netlify, talking to a FastAPI backend behind Caddy (HTTPS) on a single
+DigitalOcean droplet. Two cron jobs on that same droplet run the ingestion CLI against the
+external data sources and write straight into Postgres — there is no separate ingestion
+server. GitHub Actions builds and tests on every push, and publishes the backend image to
+GHCR on merge to `main`; the droplet pulls that image when redeployed.
+
+```mermaid
+flowchart LR
+    Browser["Browser"] -->|HTTPS| Frontend["Angular frontend\n(Netlify)"]
+    Frontend -->|HTTPS| Caddy["Caddy\n(reverse proxy)"]
+
+    subgraph Droplet["DigitalOcean droplet"]
+        Caddy --> API["FastAPI"]
+        API --> DB[("Postgres + PostGIS")]
+        Cron["Cron: ingestion CLI\n(hourly EEA, daily CAMS)"] --> DB
+    end
+
+    Cron -->|download| EEA["EEA Air Quality\nDownload Service"]
+    Cron -->|download| CAMS["CAMS\n(Copernicus ADS)"]
+
+    CI["GitHub Actions\n(lint, test, build)"] -->|push image| GHCR[("GHCR")]
+    GHCR -.->|pull on deploy| API
+```
+
+GitHub renders this diagram automatically wherever this file is viewed on github.com.
 
 ## Database schema
 

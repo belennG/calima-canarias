@@ -4,7 +4,12 @@ import Basemap from '@arcgis/core/Basemap.js';
 import MapView from '@arcgis/core/views/MapView.js';
 import TileLayer from '@arcgis/core/layers/TileLayer.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
+import FeatureLayer from '@arcgis/core/layers/FeatureLayer.js';
+import Graphic from '@arcgis/core/Graphic.js';
+import Polygon from '@arcgis/core/geometry/Polygon.js';
+import SimpleFillSymbol from '@arcgis/core/symbols/SimpleFillSymbol.js';
 import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
+import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import TextSymbol from '@arcgis/core/symbols/TextSymbol.js';
 import ColorVariable from '@arcgis/core/renderers/visualVariables/ColorVariable.js';
@@ -12,6 +17,22 @@ import esriConfig from '@arcgis/core/config.js';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../environment';
 import { API_BASE_URL } from '../config';
+import { naturalBreaksThresholds } from './natural-breaks';
+
+// Matches CAMS_GRID_DEGREES in backend/src/calima_api/verification/metrics.py - CAMS's
+// own grid spacing, not something this project chose, so it's fine for both sides to
+// hardcode it rather than share it across the Python/TypeScript boundary.
+const CAMS_GRID_DEGREES = 0.4;
+
+interface CellMetric {
+  cell_latitude: number;
+  cell_longitude: number;
+  station_codes: string[];
+  lead_time_hours: number;
+  pod: number | null;
+  far: number | null;
+  n: number;
+}
 
 // <arcgis-legend> is a custom element, not an Angular component, so TypeScript does not
 // know its properties. This is just the part of its real API that we use here.
@@ -52,6 +73,107 @@ export class Now implements AfterViewInit, OnDestroy {
       this.mapLoading.set(false);
       this.mapLoadError.set(true);
       return;
+    }
+
+    // The grid is a bonus layer on top of the stations the page is really about - its own
+    // try/catch, so a failure here never blocks the stations the page actually needs.
+    let gridLayer: FeatureLayer | undefined;
+    try {
+      const cellsResponse = await fetch(`${API_BASE_URL}/api/v1/verification/by-cell`);
+      const { metrics }: { metrics: CellMetric[] } = await cellsResponse.json();
+      // 24h only, like the rest of the app's single-number views (docs/decisions.md) -
+      // three lead times on one map would add noise, not clarity. Cells with no
+      // exceedance day to check (pod null) don't currently occur in the 24h/all-years
+      // view, but are skipped rather than drawn with a made-up value if one ever does.
+      const half = CAMS_GRID_DEGREES / 2;
+      const cells = metrics.filter((cell) => cell.lead_time_hours === 24 && cell.pod !== null);
+
+      // Baja/Media/Alta boundaries computed from these cells' own values (Jenks natural
+      // breaks, the standard GIS method for grouping continuous data into map color
+      // classes - see docs/decisions.md), not fixed percentages: minimises how much
+      // color difference is lost within a category, rather than splitting 0-100% into
+      // even thirds, which would put most of today's cells in the same "Media" bucket.
+      const [lowThreshold, highThreshold] = naturalBreaksThresholds(cells.map((cell) => cell.pod!));
+      const accuracyCategory = (pod: number): string =>
+        pod <= lowThreshold ? 'baja' : pod <= highThreshold ? 'media' : 'alta';
+
+      const graphics = cells.map(
+        (cell, index) =>
+          new Graphic({
+            geometry: new Polygon({
+              rings: [
+                [
+                  [cell.cell_longitude - half, cell.cell_latitude - half],
+                  [cell.cell_longitude + half, cell.cell_latitude - half],
+                  [cell.cell_longitude + half, cell.cell_latitude + half],
+                  [cell.cell_longitude - half, cell.cell_latitude + half],
+                  [cell.cell_longitude - half, cell.cell_latitude - half],
+                ],
+              ],
+              spatialReference: { wkid: 4326 },
+            }),
+            attributes: {
+              objectId: index,
+              stationCount: cell.station_codes.length,
+              pod: cell.pod,
+              podPercent: Math.round(cell.pod! * 100),
+              n: cell.n,
+              accuracyCategory: accuracyCategory(cell.pod!),
+            },
+          }),
+      );
+
+      const categorySymbol = (color: string): SimpleFillSymbol =>
+        new SimpleFillSymbol({ color, outline: { color: 'white', width: 0.5 } });
+
+      gridLayer = new FeatureLayer({
+        source: graphics,
+        objectIdField: 'objectId',
+        geometryType: 'polygon',
+        spatialReference: { wkid: 4326 },
+        fields: [
+          { name: 'objectId', type: 'oid' },
+          { name: 'stationCount', type: 'integer' },
+          { name: 'pod', type: 'double' },
+          { name: 'podPercent', type: 'integer' },
+          { name: 'n', type: 'integer' },
+          { name: 'accuracyCategory', type: 'string' },
+        ],
+        title: 'Precisión de CAMS por celda (24h)',
+        opacity: 0.55,
+        popupTemplate: {
+          title: 'Celda CAMS (0.4° · ~44 km)',
+          content:
+            '{stationCount} estación/es comparten este pronóstico<br>' +
+            'CAMS acertó el {podPercent}% de los días que superaron 50 µg/m³<br>' +
+            '<span style="font-size:0.85em;color:#666">{n} días comparados</span>',
+        },
+        // Same cyan as the rest of the design system's accent color, not the PM10 scale
+        // - this is about forecast accuracy, a different kind of data than a PM10
+        // reading, and reusing that scale would blur the two together.
+        renderer: new UniqueValueRenderer({
+          field: 'accuracyCategory',
+          uniqueValueInfos: [
+            {
+              value: 'baja',
+              label: `Baja precisión (≤${Math.round(lowThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#C7E8ED'),
+            },
+            {
+              value: 'media',
+              label: `Media precisión (${Math.round(lowThreshold * 100)}–${Math.round(highThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#67C3CF'),
+            },
+            {
+              value: 'alta',
+              label: `Alta precisión (>${Math.round(highThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#0891B2'),
+            },
+          ],
+        }),
+      });
+    } catch {
+      // No grid this time - the stations below still work on their own.
     }
 
     // start_utc and dataset are shown as-is (ISO timestamp, "verified"/"up_to_date") so a
@@ -133,9 +255,11 @@ export class Now implements AfterViewInit, OnDestroy {
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer',
     });
 
+    // Grid first, stations on top - the point data needs to stay readable over the cell
+    // fill colors, not the other way round.
     const map = new EsriMap({
       basemap: new Basemap({ baseLayers: [basemapLayer] }),
-      layers: [currentLayer, staleLayer],
+      layers: gridLayer ? [gridLayer, currentLayer, staleLayer] : [currentLayer, staleLayer],
     });
 
     this.view = new MapView({

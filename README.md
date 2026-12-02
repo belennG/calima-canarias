@@ -125,14 +125,14 @@ erDiagram
         geometry location
     }
     MEASUREMENTS {
-        string station_code PK_FK
+        string station_code PK, FK
         datetime start_utc PK
         float value
         int validity
         string dataset
     }
     CAMS_FORECASTS {
-        string station_code PK_FK
+        string station_code PK, FK
         datetime run_time PK
         int lead_time_hours PK
         datetime valid_time

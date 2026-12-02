@@ -21,3 +21,20 @@ conversation," not "end of the actual work day." When one conversation spans a l
 stretch of real work (or work resumes later in the same thread), the diary entry needs
 to be revisited before considering the day done, not written once and left — and a day
 with commits but no note file is a clear signal to check, not just at session close.
+
+## 2026-12-02 — A query fix that looked right was still slow
+
+**What happened:** `GET /stations/current` was taking 5-6 seconds on every call. The
+first fix attempt rewrote the query with `DISTINCT ON (station_code)` plus a new partial
+index — the standard Postgres idiom for "latest row per group," and it read as correct.
+
+**How we caught it:** instead of shipping it on the strength of looking right, we ran
+`EXPLAIN ANALYZE` against it. Postgres chose a `Merge Join` that still scanned and merged
+the whole partial index before applying `DISTINCT ON` at the end — about 3 seconds, not a
+meaningful improvement. A `LATERAL` join instead produces a `Nested Loop` with one index
+scan per station, stopped by `LIMIT 1` — 6ms.
+
+**Lesson:** "the standard idiom for this" is not evidence that it is fast for this table
+and this planner. `EXPLAIN ANALYZE` before shipping a query fix, every time — the rejected
+attempt is kept in `docs/decisions.md` alongside the one that worked, numbers included, so
+the reasoning survives.

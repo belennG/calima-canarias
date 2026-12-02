@@ -16,6 +16,7 @@ from calima_api.database import engine
 from calima_api.episodes.detection import detect_episodes, save_episodes
 from calima_api.ingestion.altitude import fetch_elevations
 from calima_api.ingestion.cams import extract_station_forecasts, forecast_files, open_forecast_dataset
+from calima_api.ingestion.cams_download import download_latest_run as download_latest_cams_run
 from calima_api.ingestion.measurements import (
     UP_TO_DATE_GLOB,
     VERIFIED_GLOB,
@@ -153,6 +154,18 @@ def ingest_measurements_up_to_date() -> None:
             logger.info("Upserted %s (%d rows)", Path(parquet_file).name, len(rows))
 
     logger.info("Upserted %d up-to-date measurement rows total from %d files", total_rows, len(files))
+
+
+@app.command("download-cams-latest")
+def download_cams_latest() -> None:
+    """Download today's CAMS 00 UTC forecast run (see ingestion/cams_download.py).
+
+    Run before cams-forecasts, which reads from the file this saves. Can take a long
+    time - ADS requests queue, sometimes for hours (see docs/decisions.md) - so this
+    blocks until the download finishes rather than returning early.
+    """
+    target_file = download_latest_cams_run()
+    logger.info("CAMS run ready at %s", target_file)
 
 
 @app.command("cams-forecasts")

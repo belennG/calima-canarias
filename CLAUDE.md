@@ -29,12 +29,16 @@ None of them offer:
       station locations
 - [ ] Episode detection (versioned, tested) and an episode catalogue
 - [ ] Forecast verification metrics
-- [ ] GeoServer publishing stations and episodes as OGC services (WMS / WFS)
 - [ ] Frontend pages: Now, History, Episode detail (case study: Feb 2020),
       Forecast accuracy, Methodology
 - [ ] Docker Compose, GitHub Actions (lint + tests + build), deployed with a public URL
 
 ### Phase 2
+- GeoServer publishing stations and episodes as OGC services (WMS / WFS). Moved out of
+  the MVP: the frontend already gets everything it needs as GeoJSON straight from the
+  API, consumed client-side via ArcGIS `FeatureLayer`/`GeoJSONLayer` - no OGC service
+  needed for that, so GeoServer only becomes worth the extra moving part (workspaces,
+  SLD styles, another service in the Compose) once something actually needs WMS/WFS.
 - Airport visibility from METAR, correlated with PM10
 - Satellite imagery layer for episode pages (NASA GIBS / Worldview true colour)
 - Daily bulletin written by an LLM in ES / EN / DE, with an automated check that every

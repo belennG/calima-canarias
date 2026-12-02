@@ -610,3 +610,45 @@ call that minification can break. Confirmed with the real minified production bu
 console clean on both the Now and episode detail maps. No new dependencies, no build
 configuration changes. The PM10 station data-visualization layers are unaffected -
 `GeoJSONLayer` never used the broken code path.
+
+## 2026-12-02 — Daily CAMS cron: the ingestion paths only worked inside a full git checkout
+
+**Found while wiring the droplet's cron for `download-cams-latest`/`cams-forecasts`:**
+`cams.py`, `cams_download.py`, `measurements.py` and `eea_download.py` each computed
+their own `REPO_ROOT = Path(__file__).resolve().parents[4]` - climbing from the file to
+the repo root, which only exists when the code runs from a full git checkout (local
+dev: `backend/` sits next to `data/`, `spikes/`). The production image's build context
+is only `backend/`, so inside that container `parents[4]` resolved to the container's
+filesystem root, outside `/app` entirely - a path the non-root `app` user cannot write
+to even once it exists.
+
+**Decision:** one shared `ingestion/paths.py` exposing `DATA_DIR`, overridable via a
+`CALIMA_DATA_DIR` environment variable (defaults to today's `<repo-root>/data`
+behaviour, unchanged for local dev). `docker-compose.prod.yml` sets
+`CALIMA_DATA_DIR=/app/data`, backed by a named volume (`ingestion_data`) so downloaded
+files survive between cron runs. Also moved CAMS's own output from
+`spikes/src/data/raw/cams/` to `data/raw/cams/` while at it, matching EEA's existing
+convention - the `spikes/` path was never anything but a historical shortcut to reuse
+`cams.py`'s original glob without touching it (see the 2026-11-29 entry).
+
+**Credentials: environment variables, not a mounted `~/.cdsapirc`.** Confirmed directly
+in the installed `cdsapi` package source (`api.py`'s `get_url_key_verify`) that it
+checks `CDSAPI_URL`/`CDSAPI_KEY` *before* falling back to the dotfile - not just a
+documented fallback, the actual code path. Simpler than mounting a file into the
+container at the `app` user's home directory, and the same pattern the project already
+uses for `POSTGRES_PASSWORD` (a droplet-only `.env`, never committed).
+
+**A fresh named volume is root-owned; the container runs as a non-root user.** The
+first real run inside the container failed with `PermissionError: [Errno 13]
+Permission denied: '/app/data/raw'` - Docker initializes a brand-new named volume
+owned by root, but `backend/Dockerfile` runs as `app` (uid 10001) by design (so a
+compromised app process is not root). One-time fix: `docker compose run --rm --user
+root api chown -R app:app /app/data`, overriding the user for just that call. The
+ownership change persists on the volume, so normal (non-root) runs work from then on.
+
+**Verified end to end on the droplet:** `download-cams-latest` then `cams-forecasts`
+upserted 1,400 rows (56 stations x 25 lead times) from the day's run, matching a local
+run exactly. Cron installed for 06:00 UTC daily (the droplet's system time is already
+UTC) - chosen as a buffer after the 00 UTC run's nominal time, given ADS queue times
+observed anywhere from ~2 minutes to several hours. The EEA up-to-date feed's own cron
+is a separate, later task.

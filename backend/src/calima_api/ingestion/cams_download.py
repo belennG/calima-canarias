@@ -3,9 +3,10 @@ calima-ingest cams-forecasts (see ingestion/cams.py). See spikes/download_cams.p
 the one-off historical backfill that uses the same request shape over whole half-years
 instead of a single day.
 
-Needs a ~/.cdsapirc with a valid Atmosphere Data Store key on whatever machine runs
-this (see docs/data-sources.md) - cdsapi reads it directly, nothing in this project's
-own .env.
+Needs an Atmosphere Data Store key on whatever machine runs this (see
+docs/data-sources.md): either a ~/.cdsapirc file, or the CDSAPI_URL/CDSAPI_KEY
+environment variables, which cdsapi checks first - that's what production sets, since
+mounting a dotfile into the container is one more moving part for no benefit.
 """
 
 import logging
@@ -14,14 +15,15 @@ from pathlib import Path
 
 import cdsapi
 
+from calima_api.ingestion.paths import DATA_DIR
+
 DATASET = "cams-global-atmospheric-composition-forecasts"
 VARIABLES = ["particulate_matter_10um", "dust_aerosol_optical_depth_550nm"]
 LEADTIME_HOURS = [str(hour) for hour in range(0, 73, 3)]  # 0, 3, 6, ..., 72
 AREA = [30, -19, 27, -13]  # North, West, South, East
-REPO_ROOT = Path(__file__).resolve().parents[4]
 # Same folder and file-naming scheme as the historical backfill, so forecast_files()
 # (ingestion/cams.py) picks up daily downloads exactly like it does backfilled ones.
-OUTPUT_FOLDER = REPO_ROOT / "spikes" / "src" / "data" / "raw" / "cams" / "forecasts_3h"
+OUTPUT_FOLDER = DATA_DIR / "raw" / "cams" / "forecasts_3h"
 
 logger = logging.getLogger(__name__)
 

@@ -18,8 +18,9 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 import xarray as xr
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-CAMS_GLOB = str(REPO_ROOT / "spikes" / "src" / "data" / "raw" / "cams" / "forecasts_3h" / "*.zip")
+from calima_api.ingestion.paths import DATA_DIR
+
+CAMS_GLOB = str(DATA_DIR / "raw" / "cams" / "forecasts_3h" / "*.zip")
 
 KG_PER_M3_TO_UG_PER_M3 = 1_000_000_000  # pm10 arrives in kg/m3, we store ug/m3
 

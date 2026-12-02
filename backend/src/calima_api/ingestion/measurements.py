@@ -11,15 +11,14 @@ tags the dataset explicitly instead of ingestion trusting that column.
 """
 
 import glob
-from pathlib import Path
 
 import pandas as pd
 
+from calima_api.ingestion.paths import DATA_DIR
 from calima_api.models import Dataset
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-VERIFIED_GLOB = str(REPO_ROOT / "data" / "raw" / "eea_pm10" / "*.parquet")
-UP_TO_DATE_GLOB = str(REPO_ROOT / "data" / "raw" / "eea_pm10_utd" / "*.parquet")
+VERIFIED_GLOB = str(DATA_DIR / "raw" / "eea_pm10" / "*.parquet")
+UP_TO_DATE_GLOB = str(DATA_DIR / "raw" / "eea_pm10_utd" / "*.parquet")
 
 # EEA flags a reading as invalid (Validity == -1) and stores the sentinel -999 in Value
 # instead of a real number. Loading -999 as a real ug/m3 reading would poison any mean or

@@ -16,9 +16,10 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from calima_api.ingestion.paths import DATA_DIR
+
 API = "https://eeadmz1-downloads-api-appservice.azurewebsites.net"
-REPO_ROOT = Path(__file__).resolve().parents[4]
-OUTPUT_FOLDER = REPO_ROOT / "data" / "raw" / "eea_pm10_utd"
+OUTPUT_FOLDER = DATA_DIR / "raw" / "eea_pm10_utd"
 CANARIAS_PREFIXES = ("35", "38")  # province codes: 35 = Las Palmas, 38 = Santa Cruz de Tenerife
 
 logger = logging.getLogger(__name__)

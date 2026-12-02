@@ -22,6 +22,38 @@ stretch of real work (or work resumes later in the same thread), the diary entry
 to be revisited before considering the day done, not written once and left — and a day
 with commits but no note file is a clear signal to check, not just at session close.
 
+## 2026-12-02 — One commit carried two unrelated changes
+
+**What happened:** on `feat/cams-daily-download`, a commit meant to add the CLI command
+to download today's CAMS forecast run also carried an unrelated `CLAUDE.md` scope change
+(moving GeoServer out of the MVP, into Phase 2) that had been made in the same working
+session but had nothing to do with that feature.
+
+**How we caught it:** checking the commit's own contents before pushing showed the two
+unrelated changes sitting together. Fixed with `git reset --soft HEAD^` (undo the commit,
+keep the changes staged) and re-committing as two: `feat: add a CLI command to download
+today's CAMS forecast run`, then `docs: move GeoServer out of the MVP scope, into Phase
+2` — both ended up in PR #11.
+
+**Lesson:** working on one feature branch for a while, with other small decisions made
+along the way, doesn't mean they belong in the same commit. Check what a commit actually
+contains before pushing, not just what you set out to do when you started typing it.
+
+## 2026-12-02 — A cached CI status, almost trusted instead of checked live
+
+**What happened:** before merging PR #11, a CI-status read came back from a cache and
+looked like everything had already passed. Merging on that alone would have been
+premature — that cached read was a snapshot, not a guarantee the run was actually
+finished at that exact moment.
+
+**How we caught it:** María re-checked directly on GitHub before the merge went ahead.
+By then CI genuinely had finished and gone green, so no bad merge happened — but only
+because the live state was checked instead of trusting the cached one.
+
+**Lesson:** a cached status read is fine for "how's it looking," never for "is it safe
+to merge now." Re-confirm live, right before the merge, every time — the cache can be
+seconds behind a run that just finished, or just as easily behind one that hasn't.
+
 ## 2026-12-02 — A query fix that looked right was still slow
 
 **What happened:** `GET /stations/current` was taking 5-6 seconds on every call. The

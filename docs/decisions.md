@@ -650,5 +650,74 @@ ownership change persists on the volume, so normal (non-root) runs work from the
 upserted 1,400 rows (56 stations x 25 lead times) from the day's run, matching a local
 run exactly. Cron installed for 06:00 UTC daily (the droplet's system time is already
 UTC) - chosen as a buffer after the 00 UTC run's nominal time, given ADS queue times
-observed anywhere from ~2 minutes to several hours. The EEA up-to-date feed's own cron
-is a separate, later task.
+observed anywhere from ~2 minutes to several hours. The EEA up-to-date feed's own
+cron: same pattern, hourly at minute 15 (offset from CAMS's 06:00 so the two never
+start in the same minute).
+
+## 2026-12-02 — `GET /stations/current` was taking 5-6 seconds on every call
+
+**Found live, in production** (María reported the Now page taking up to a minute to
+load, and rendering inconsistently - sometimes only the CAMS grid, sometimes nothing -
+across refreshes). Timed the endpoint directly with `curl`, three times in a row:
+5-6s every time, not improving - the signature of a query doing real work on every
+call, not a cold cache.
+
+**Root cause:** the query grouped the *entire* `measurements` table by `station_code`
+to find each station's `MAX(start_utc)`, then joined back to fetch that row:
+
+```python
+select(Measurement.station_code, func.max(Measurement.start_utc)).where(
+    Measurement.value.is_not(None)
+).group_by(Measurement.station_code)
+```
+
+`measurements` has ~5.8M rows (5.45M verified + the 369K up-to-date rows ingested
+earlier today) and keeps growing hourly now that its own cron is live. The table's
+primary key, `(station_code, start_utc)`, does not help the `WHERE value IS NOT NULL`
+filter - `value` isn't part of it - so Postgres had to visit the heap for every single
+row to check that condition, to answer a query that only ever returns 56 rows (one per
+station).
+
+**First attempt, measured and rejected: `DISTINCT ON` plus a new partial index**
+(`ix_measurements_station_latest_valid` on `(station_code, start_utc DESC) WHERE value
+IS NOT NULL`, added via `ab3e4d9ca333`). `EXPLAIN ANALYZE` showed Postgres choosing a
+Merge Join - sorting/scanning the *entire* 5.5M-row partial index and merging it
+against `stations`, applying `DISTINCT ON` only at the very end. Execution time: 3s.
+Better than before (via the index instead of the heap), but still fundamentally a
+full-table operation - Postgres's planner does not turn a plain `DISTINCT
+ON`-over-a-join into a per-group index lookup on its own.
+
+**Actual fix: a `LATERAL` join**, one correlated subquery per station
+(`ORDER BY start_utc DESC LIMIT 1`, correlated on that station's own `station_code`):
+
+```sql
+SELECT s.station_code, m.start_utc, m.value, m.dataset
+FROM stations s
+CROSS JOIN LATERAL (
+    SELECT start_utc, value, dataset FROM measurements
+    WHERE station_code = s.station_code AND value IS NOT NULL
+    ORDER BY start_utc DESC LIMIT 1
+) m;
+```
+
+`EXPLAIN ANALYZE`: a `Nested Loop` over the 56 stations, each doing one `Index Scan`
+on the same partial index, stopped after 1 row by the `LIMIT`. **6ms**, not 3s - this
+is the form that actually turns "56 small lookups" into 56 small lookups, instead of
+one operation sized to the whole table. Measured end to end through the real endpoint
+(`list_stations_current`): 1.8-2.6ms after the first call (~150ms, process/connection
+warmup), down from 5-6s.
+
+**The index needs `CONCURRENTLY` in production, not a plain `CREATE INDEX`:** a normal
+index build takes an exclusive lock on `measurements` for as long as it takes to scan
+and sort ~5.8M rows - minutes, possibly, and this table has an hourly cron writing to
+it live. `CONCURRENTLY` builds the index without blocking reads or writes, at the cost
+of needing to run outside the migration's own transaction
+(`op.get_context().autocommit_block()` in `ab3e4d9ca333`).
+
+**On droplet size (María asked whether a bigger droplet would have helped):** somewhat,
+but it would not have fixed this. The repeated 5-6s timings, not improving across
+calls, meant Postgres wasn't benefiting from any cache - more RAM would let it cache
+more of the table and run the same full scan faster in absolute terms, but it would
+still be a full scan, and `measurements` grows every hour now. The real fix is
+algorithmic (don't touch 5.8M rows to answer a 56-row question); droplet size only
+changes how badly an inefficient query hurts, not whether it is efficient.

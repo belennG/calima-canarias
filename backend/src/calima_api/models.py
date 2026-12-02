@@ -4,7 +4,7 @@ from datetime import date, datetime
 from enum import Enum
 
 from geoalchemy2 import Geometry, WKBElement
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, Index, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -78,6 +78,18 @@ class Measurement(Base):
     value: Mapped[float | None]
     validity: Mapped[int]
     dataset: Mapped[Dataset]
+
+    __table_args__ = (
+        # Supports "each station's latest reading" (GET /stations/current) with an
+        # index-only scan per station instead of a full-table GROUP BY - the primary key
+        # alone doesn't help there, since it doesn't exclude NULL `value` rows.
+        Index(
+            "ix_measurements_station_latest_valid",
+            "station_code",
+            text("start_utc DESC"),
+            postgresql_where=text("value IS NOT NULL"),
+        ),
+    )
 
 
 class Episode(Base):

@@ -5,7 +5,7 @@ GET /stations/current: each station's latest PM10 reading, for the Now page.
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from calima_api.database import get_db
@@ -98,11 +98,19 @@ def list_stations_current(db: Session = Depends(get_db)) -> dict:
     """Each station's most recent valid reading - verified or up-to-date, whichever is
     newer (see docs/decisions.md: up-to-date only ever fills in hours verified hasn't
     reached yet, so "most recent" and "most trustworthy" point at the same row)."""
-    latest_per_station = (
-        select(Measurement.station_code, func.max(Measurement.start_utc).label("start_utc"))
-        .where(Measurement.value.is_not(None))
-        .group_by(Measurement.station_code)
-        .subquery()
+    # A LATERAL join, not a GROUP BY subquery self-joined back onto measurements (and
+    # not DISTINCT ON either - tried it, see docs/decisions.md): this is the one form
+    # that makes Postgres do exactly 56 index lookups on
+    # ix_measurements_station_latest_valid (one per station, `ORDER BY start_utc DESC
+    # LIMIT 1` inside the LATERAL), instead of scanning/merging the whole table. Found
+    # while debugging the real production table (~5.8M rows, growing hourly): the old
+    # form took 5-6s on every call; this one takes ~6ms.
+    latest_measurement = (
+        select(Measurement.start_utc, Measurement.value, Measurement.dataset)
+        .where(Measurement.station_code == Station.station_code, Measurement.value.is_not(None))
+        .order_by(Measurement.start_utc.desc())
+        .limit(1)
+        .lateral()
     )
 
     rows = db.execute(
@@ -110,16 +118,10 @@ def list_stations_current(db: Session = Depends(get_db)) -> dict:
             Station,
             func.ST_X(Station.location),
             func.ST_Y(Station.location),
-            Measurement.start_utc,
-            Measurement.value,
-            Measurement.dataset,
-        )
-        .join(latest_per_station, latest_per_station.c.station_code == Station.station_code)
-        .join(
-            Measurement,
-            (Measurement.station_code == latest_per_station.c.station_code)
-            & (Measurement.start_utc == latest_per_station.c.start_utc),
-        )
+            latest_measurement.c.start_utc,
+            latest_measurement.c.value,
+            latest_measurement.c.dataset,
+        ).join(latest_measurement, true())
     ).all()
 
     now = datetime.utcnow()  # naive, like start_utc: this column has no timezone, see models.py

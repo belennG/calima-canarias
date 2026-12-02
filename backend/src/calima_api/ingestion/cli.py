@@ -17,6 +17,7 @@ from calima_api.episodes.detection import detect_episodes, save_episodes
 from calima_api.ingestion.altitude import fetch_elevations
 from calima_api.ingestion.cams import extract_station_forecasts, forecast_files, open_forecast_dataset
 from calima_api.ingestion.cams_download import download_latest_run as download_latest_cams_run
+from calima_api.ingestion.eea_download import download_all as download_eea_up_to_date_files
 from calima_api.ingestion.measurements import (
     UP_TO_DATE_GLOB,
     VERIFIED_GLOB,
@@ -122,6 +123,16 @@ def ingest_measurements() -> None:
             logger.info("Upserted %s (%d rows)", Path(parquet_file).name, len(rows))
 
     logger.info("Upserted %d measurement rows total from %d files", total_rows, len(files))
+
+
+@app.command("download-measurements-up-to-date")
+def download_measurements_up_to_date() -> None:
+    """Refresh the EEA up-to-date PM10 files from the EEA API (see ingestion/eea_download.py).
+
+    Run before measurements-up-to-date, which reads from the files this saves.
+    """
+    count = download_eea_up_to_date_files()
+    logger.info("Downloaded %d up-to-date station files", count)
 
 
 @app.command("measurements-up-to-date")

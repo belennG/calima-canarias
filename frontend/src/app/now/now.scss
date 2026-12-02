@@ -18,6 +18,10 @@
     max-width: 42rem;
     color: var(--color-text-muted);
     line-height: 1.6;
+
+    + p {
+      margin-top: 0.8rem;
+    }
   }
 }
 

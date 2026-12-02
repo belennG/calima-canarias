@@ -9,6 +9,7 @@ import Graphic from '@arcgis/core/Graphic.js';
 import Polygon from '@arcgis/core/geometry/Polygon.js';
 import SimpleFillSymbol from '@arcgis/core/symbols/SimpleFillSymbol.js';
 import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
+import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import TextSymbol from '@arcgis/core/symbols/TextSymbol.js';
 import ColorVariable from '@arcgis/core/renderers/visualVariables/ColorVariable.js';
@@ -16,6 +17,7 @@ import esriConfig from '@arcgis/core/config.js';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../environment';
 import { API_BASE_URL } from '../config';
+import { naturalBreaksThresholds } from './natural-breaks';
 
 // Matches CAMS_GRID_DEGREES in backend/src/calima_api/verification/metrics.py - CAMS's
 // own grid spacing, not something this project chose, so it's fine for both sides to
@@ -84,32 +86,45 @@ export class Now implements AfterViewInit, OnDestroy {
       // exceedance day to check (pod null) don't currently occur in the 24h/all-years
       // view, but are skipped rather than drawn with a made-up value if one ever does.
       const half = CAMS_GRID_DEGREES / 2;
-      const graphics = metrics
-        .filter((cell) => cell.lead_time_hours === 24 && cell.pod !== null)
-        .map(
-          (cell, index) =>
-            new Graphic({
-              geometry: new Polygon({
-                rings: [
-                  [
-                    [cell.cell_longitude - half, cell.cell_latitude - half],
-                    [cell.cell_longitude + half, cell.cell_latitude - half],
-                    [cell.cell_longitude + half, cell.cell_latitude + half],
-                    [cell.cell_longitude - half, cell.cell_latitude + half],
-                    [cell.cell_longitude - half, cell.cell_latitude - half],
-                  ],
+      const cells = metrics.filter((cell) => cell.lead_time_hours === 24 && cell.pod !== null);
+
+      // Baja/Media/Alta boundaries computed from these cells' own values (Jenks natural
+      // breaks, the standard GIS method for grouping continuous data into map color
+      // classes - see docs/decisions.md), not fixed percentages: minimises how much
+      // color difference is lost within a category, rather than splitting 0-100% into
+      // even thirds, which would put most of today's cells in the same "Media" bucket.
+      const [lowThreshold, highThreshold] = naturalBreaksThresholds(cells.map((cell) => cell.pod!));
+      const accuracyCategory = (pod: number): string =>
+        pod <= lowThreshold ? 'baja' : pod <= highThreshold ? 'media' : 'alta';
+
+      const graphics = cells.map(
+        (cell, index) =>
+          new Graphic({
+            geometry: new Polygon({
+              rings: [
+                [
+                  [cell.cell_longitude - half, cell.cell_latitude - half],
+                  [cell.cell_longitude + half, cell.cell_latitude - half],
+                  [cell.cell_longitude + half, cell.cell_latitude + half],
+                  [cell.cell_longitude - half, cell.cell_latitude + half],
+                  [cell.cell_longitude - half, cell.cell_latitude - half],
                 ],
-                spatialReference: { wkid: 4326 },
-              }),
-              attributes: {
-                objectId: index,
-                stationCount: cell.station_codes.length,
-                pod: cell.pod,
-                podPercent: Math.round(cell.pod! * 100),
-                n: cell.n,
-              },
+              ],
+              spatialReference: { wkid: 4326 },
             }),
-        );
+            attributes: {
+              objectId: index,
+              stationCount: cell.station_codes.length,
+              pod: cell.pod,
+              podPercent: Math.round(cell.pod! * 100),
+              n: cell.n,
+              accuracyCategory: accuracyCategory(cell.pod!),
+            },
+          }),
+      );
+
+      const categorySymbol = (color: string): SimpleFillSymbol =>
+        new SimpleFillSymbol({ color, outline: { color: 'white', width: 0.5 } });
 
       gridLayer = new FeatureLayer({
         source: graphics,
@@ -122,6 +137,7 @@ export class Now implements AfterViewInit, OnDestroy {
           { name: 'pod', type: 'double' },
           { name: 'podPercent', type: 'integer' },
           { name: 'n', type: 'integer' },
+          { name: 'accuracyCategory', type: 'string' },
         ],
         title: 'Precisión de CAMS por celda (24h)',
         opacity: 0.55,
@@ -132,20 +148,27 @@ export class Now implements AfterViewInit, OnDestroy {
             'CAMS acertó el {podPercent}% de los días que superaron 50 µg/m³<br>' +
             '<span style="font-size:0.85em;color:#666">{n} días comparados</span>',
         },
-        renderer: new SimpleRenderer({
-          symbol: new SimpleFillSymbol({ outline: { color: 'white', width: 0.5 } }),
-          visualVariables: [
-            new ColorVariable({
-              field: 'pod',
-              // Same cyan as the rest of the design system's accent color, not the PM10
-              // scale - this is about forecast accuracy, a different kind of data than
-              // a PM10 reading, and reusing that scale would blur the two together.
-              stops: [
-                { value: 0, color: '#FEF3C7', label: '0% de los días' },
-                { value: 0.5, color: '#67C3CF', label: '50% de los días' },
-                { value: 1, color: '#0891B2', label: '100% de los días' },
-              ],
-            }),
+        // Same cyan as the rest of the design system's accent color, not the PM10 scale
+        // - this is about forecast accuracy, a different kind of data than a PM10
+        // reading, and reusing that scale would blur the two together.
+        renderer: new UniqueValueRenderer({
+          field: 'accuracyCategory',
+          uniqueValueInfos: [
+            {
+              value: 'baja',
+              label: `Baja precisión (≤${Math.round(lowThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#C7E8ED'),
+            },
+            {
+              value: 'media',
+              label: `Media precisión (${Math.round(lowThreshold * 100)}–${Math.round(highThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#67C3CF'),
+            },
+            {
+              value: 'alta',
+              label: `Alta precisión (>${Math.round(highThreshold * 100)}% de los días)`,
+              symbol: categorySymbol('#0891B2'),
+            },
           ],
         }),
       });

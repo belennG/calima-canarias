@@ -21,9 +21,11 @@ from calima_api.ingestion.eea_download import download_all as download_eea_up_to
 from calima_api.ingestion.measurements import (
     UP_TO_DATE_GLOB,
     VERIFIED_GLOB,
+    latest_stored_hour_per_station,
     measurement_files,
     read_measurement_file,
     rows_for_known_stations,
+    rows_since_latest_stored,
 )
 from calima_api.ingestion.stations import build_stations
 from calima_api.models import CamsForecast, Dataset, Measurement, Station
@@ -143,12 +145,16 @@ def ingest_measurements_up_to_date() -> None:
     already in `stations` - the up-to-date feed can include a station the verified
     archive has never seen, and we have no metadata (coordinates, island) to place a
     brand-new station on the map responsibly - see docs/decisions.md.
+
+    Each file holds the whole year so far, so only rows from each station's latest
+    stored hour minus a safety margin are upserted (see ingestion/measurements.py).
     """
     files = measurement_files(UP_TO_DATE_GLOB)
     total_rows = 0
 
     with Session(engine) as session:
         known_station_codes = set(session.execute(select(Station.station_code)).scalars().all())
+        latest_by_station = latest_stored_hour_per_station(session)
 
         for parquet_file in files:
             rows = read_measurement_file(parquet_file, Dataset.UP_TO_DATE)
@@ -156,6 +162,7 @@ def ingest_measurements_up_to_date() -> None:
             if unknown_codes:
                 logger.warning("Skipping unknown station code(s) %s (not in stations table)", unknown_codes)
                 rows = rows_for_known_stations(rows, known_station_codes)
+            rows = rows_since_latest_stored(rows, latest_by_station)
             if not rows:
                 continue
 

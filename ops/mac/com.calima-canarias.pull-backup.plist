@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd schedule for ops/mac/pull-backup.sh: every day at 11:00 local time.
+  If the Mac is asleep at 11:00, launchd runs it on wake; if it is off, that day is
+  skipped and the next run copies the newest backup.
+
+  Install: replace REPLACE_WITH_HOME with your home folder (echo $HOME), then
+    cp ops/mac/com.calima-canarias.pull-backup.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.calima-canarias.pull-backup.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.calima-canarias.pull-backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>REPLACE_WITH_HOME/calima-canarias/ops/mac/pull-backup.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>11</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>REPLACE_WITH_HOME/Backups/calima-canarias/pull-backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>REPLACE_WITH_HOME/Backups/calima-canarias/pull-backup.log</string>
+</dict>
+</plist>

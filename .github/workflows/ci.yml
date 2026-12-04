@@ -99,6 +99,9 @@ jobs:
       - name: Run ops script tests
         run: bash ops/tests/test-ops-scripts.sh
 
+      - name: Run deploy script tests
+        run: bash ops/tests/test-deploy.sh
+
   publish:
     name: Build and push backend image
     runs-on: ubuntu-latest

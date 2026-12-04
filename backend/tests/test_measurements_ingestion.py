@@ -1,6 +1,12 @@
+from datetime import datetime, timedelta
+
 import pandas as pd
 
-from calima_api.ingestion.measurements import measurement_rows, rows_for_known_stations
+from calima_api.ingestion.measurements import (
+    measurement_rows,
+    rows_for_known_stations,
+    rows_since_latest_stored,
+)
 from calima_api.models import Dataset
 
 
@@ -80,3 +86,31 @@ def test_rows_for_known_stations_keeps_everything_when_all_known():
     kept = rows_for_known_stations(rows, known_station_codes={"35016010"})
 
     assert kept == rows
+
+
+def _row(station_code: str, start: str) -> dict:
+    return {"station_code": station_code, "start_utc": pd.Timestamp(start)}
+
+
+def test_rows_since_latest_stored_keeps_only_rows_inside_the_safety_margin():
+    rows = [
+        _row("38006002", "2026-12-01 10:00:00"),  # 3 days before latest: dropped
+        _row("38006002", "2026-12-02 12:00:00"),  # exactly latest - 48 h: kept
+        _row("38006002", "2026-12-04 12:00:00"),  # the latest stored hour itself: kept
+        _row("38006002", "2026-12-04 13:00:00"),  # new hour: kept
+    ]
+    latest = {"38006002": datetime(2026, 12, 4, 12)}
+
+    kept = rows_since_latest_stored(rows, latest, margin=timedelta(hours=48))
+
+    assert [row["start_utc"] for row in kept] == [
+        pd.Timestamp("2026-12-02 12:00:00"),
+        pd.Timestamp("2026-12-04 12:00:00"),
+        pd.Timestamp("2026-12-04 13:00:00"),
+    ]
+
+
+def test_rows_since_latest_stored_keeps_every_row_for_a_station_with_nothing_stored():
+    rows = [_row("35002001", "2026-01-01 00:00:00"), _row("35002001", "2026-12-04 13:00:00")]
+
+    assert rows_since_latest_stored(rows, latest_by_station={}) == rows

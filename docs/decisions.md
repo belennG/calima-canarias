@@ -815,3 +815,42 @@ scripts (`ops/tests/test-ops-scripts.sh`) with the same fake `docker`.
 **Known risk:** an API that hangs again right after every restart would restart every 5
 minutes. That is still better than staying frozen, the uptime check emails either way,
 and the log makes the pattern visible.
+
+## 2026-12-04 — Nightly database backup, with a copy off the droplet
+
+**The gap:** the whole database lived in one Docker volume on one droplet. Losing the
+droplet, the volume, or a bad migration would have meant re-ingesting 13 years of EEA data
+and every CAMS forecast, which takes days, and the ADS archive is slow and rate limited.
+
+**Decision:**
+- `ops/backup-database.sh`, run by cron at 03:00 UTC, writes a `pg_dump --format=custom`
+  (compressed, ~128 MB) to `/root/backups` and keeps the newest 7. It writes to a `.part`
+  file first and renames it at the end, so a half-written dump never looks like a backup.
+- `ops/mac/pull-backup.sh`, run by launchd on the maintainer's Mac at 11:00, copies the
+  newest dump with `scp` and keeps the newest 7. A copy that stays on the droplet does not
+  survive losing the droplet. launchd runs a missed job when the Mac wakes; if the Mac is
+  off all day, the next run copies the newest dump, so a day is skipped, not lost.
+- SSH runs with `BatchMode=yes`, so the job fails fast instead of waiting for a prompt.
+  The key's passphrase is stored in the macOS Keychain, not removed.
+
+**Alternatives considered:**
+- DigitalOcean droplet backups (weekly snapshots, +20% of the droplet price): weekly is
+  too coarse, and the snapshot lives with the same provider.
+- Object storage (DO Spaces, S3): a better long-term home, but it adds a paid service, an
+  access key on the droplet, and a CLI dependency. Worth it if the project outgrows a Mac.
+- Copying the raw Postgres volume: only consistent with the database stopped.
+  `pg_dump` reads a consistent snapshot while the API keeps running.
+
+**Proof it works:** a backup only counts once it has been restored. The 2026-12-04 dump
+was restored into a throwaway `postgis/postgis:16-3.6` container in 27 seconds. Row counts
+matched production: 5,825,233 measurements, 239 episodes, 56 stations, 4,092,200 CAMS
+forecasts. The two errors `pg_restore` reports are "already exists" for the PostGIS
+extension and the `topology` schema, which the image creates itself.
+
+**Restore recipe:** start a fresh PostGIS container, wait for the log line
+`init process complete` (not only `pg_isready`: the image restarts the server once after
+its setup), then `pg_restore --no-owner --no-privileges -d <db> <file>.dump`.
+
+**Known risks:** the off-site copy depends on one laptop, and nothing alerts when a
+nightly run fails. Check `/root/backup.log` and `~/Backups/calima-canarias/pull-backup.log`.
+Repeat the restore test after any schema change.

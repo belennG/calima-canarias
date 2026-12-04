@@ -42,7 +42,8 @@
   @if (metricList() === null) {
     <p>Cargando tabla...</p>
   } @else {
-    <table>
+    <div class="table-scroll">
+  <table>
       <thead>
         <tr>
           <th>Año</th>
@@ -71,6 +72,7 @@
         }
       </tbody>
     </table>
+  </div>
 
     <p class="note">
       El lead time de 72 h se calcula con menos datos que 24 h/48 h (una sola lectura de

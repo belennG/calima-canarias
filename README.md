@@ -114,8 +114,15 @@ GitHub renders this diagram automatically wherever this file is viewed on github
   the maintainer.
 - **Measured:** memory and swap use are logged every 10 minutes, to decide with data
   whether the 1 GB droplet is enough.
+- **Restarted when hung:** a cron job restarts the API when Docker's health check marks
+  it unhealthy (alive, but not answering), which the restart policy alone never does.
+- **Backed up:** a nightly `pg_dump`, copied off the droplet every day, and tested by
+  restoring it into a fresh database.
+- **Pinned deploys:** the droplet runs one CI build, named by its commit SHA, never
+  `latest`. `ops/deploy.sh <sha>` deploys it, and the same command with the previous SHA
+  rolls back.
 
-All four came out of a real outage, written up in
+All of these came out of a real outage, written up in
 [`docs/incidents/2026-12-03-api-out-of-memory.md`](docs/incidents/2026-12-03-api-out-of-memory.md):
 the API was killed for running out of memory and stayed down for 23 hours.
 

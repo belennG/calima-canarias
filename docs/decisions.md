@@ -786,3 +786,125 @@ data-freshness check. Known limits of the GitHub Actions version:
 - Every failed run sends an email while an outage lasts.
 - Notifications go to whoever last edited the workflow's `cron` line.
 - GitHub disables scheduled workflows in a public repo after 60 days without activity.
+
+## 2026-12-04 — Restart the API when it hangs, not only when it exits
+
+**The gap:** `restart: unless-stopped` (previous entry) only acts when a container
+*exits*. A frozen API, alive but not answering, never exits, so Docker leaves it frozen.
+That is close to what happened in the ~15 minutes before the 2026-12-03 kill
+([incident report](incidents/2026-12-03-api-out-of-memory.md)). The image's health check
+(`backend/Dockerfile`: every 30 seconds, 3 retries) already marks that state as
+`unhealthy`, but plain Docker (unlike Swarm or Kubernetes) does nothing with it.
+
+**Decision:** `ops/restart-unhealthy.sh`, run by cron every 5 minutes. It asks Docker for
+the API container's health and, only when it is `unhealthy`, restarts it and logs the
+restart to `/root/restart-unhealthy.log`. A missing container is only logged: the restart
+policy and the uptime check already cover that case. Worst case from a hang to a restart
+is about 6.5 minutes: ~1.5 minutes for the health check to give up, plus up to 5 until
+the next cron run.
+
+**Alternative considered:** the ready-made `autoheal` container, which does the same
+thing. Rejected for this droplet:
+- It is another image to trust and update.
+- It costs memory on a 1 GB machine.
+- It needs the Docker socket mounted inside it, which gives it full control of Docker.
+
+The script is about 20 lines, readable in full, and tested alongside the other ops
+scripts (`ops/tests/test-ops-scripts.sh`) with the same fake `docker`.
+
+**Known risk:** an API that hangs again right after every restart would restart every 5
+minutes. That is still better than staying frozen, the uptime check emails either way,
+and the log makes the pattern visible.
+
+## 2026-12-04 — Nightly database backup, with a copy off the droplet
+
+**The gap:** the whole database lived in one Docker volume on one droplet. Losing the
+droplet, the volume, or a bad migration would have meant re-ingesting 13 years of EEA data
+and every CAMS forecast, which takes days, and the ADS archive is slow and rate limited.
+
+**Decision:**
+- `ops/backup-database.sh`, run by cron at 03:00 UTC, writes a `pg_dump --format=custom`
+  (compressed, ~128 MB) to `/root/backups` and keeps the newest 7. It writes to a `.part`
+  file first and renames it at the end, so a half-written dump never looks like a backup.
+- `ops/mac/pull-backup.sh`, run by launchd on the maintainer's Mac at 11:00, copies the
+  newest dump with `scp` and keeps the newest 7. A copy that stays on the droplet does not
+  survive losing the droplet. launchd runs a missed job when the Mac wakes; if the Mac is
+  off all day, the next run copies the newest dump, so a day is skipped, not lost.
+- SSH runs with `BatchMode=yes`, so the job fails fast instead of waiting for a prompt.
+  The key's passphrase is stored in the macOS Keychain, not removed.
+
+**Alternatives considered:**
+- DigitalOcean droplet backups (weekly snapshots, +20% of the droplet price): weekly is
+  too coarse, and the snapshot lives with the same provider.
+- Object storage (DO Spaces, S3): a better long-term home, but it adds a paid service, an
+  access key on the droplet, and a CLI dependency. Worth it if the project outgrows a Mac.
+- Copying the raw Postgres volume: only consistent with the database stopped.
+  `pg_dump` reads a consistent snapshot while the API keeps running.
+
+**Proof it works:** a backup only counts once it has been restored. The 2026-12-04 dump
+was restored into a throwaway `postgis/postgis:16-3.6` container in 27 seconds. Row counts
+matched production: 5,825,233 measurements, 239 episodes, 56 stations, 4,092,200 CAMS
+forecasts. The two errors `pg_restore` reports are "already exists" for the PostGIS
+extension and the `topology` schema, which the image creates itself.
+
+**Restore recipe:** start a fresh PostGIS container, wait for the log line
+`init process complete` (not only `pg_isready`: the image restarts the server once after
+its setup), then `pg_restore --no-owner --no-privileges -d <db> <file>.dump`.
+
+**Known risks:** the off-site copy depends on one laptop, and nothing alerts when a
+nightly run fails. Check `/root/backup.log` and `~/Backups/calima-canarias/pull-backup.log`.
+Repeat the restore test after any schema change.
+
+## 2026-12-04 — The droplet runs a pinned backend image, not `latest`
+
+**Before:** `docker-compose.prod.yml` used `ghcr.io/belenng/calima-canarias-backend:latest`.
+CI already tags every build twice (`:latest` and `:<commit SHA>`), but `latest` moves to
+the newest build on every merge. So the files on the droplet never said which code was
+running, any `docker compose pull` could bring in new code without anyone deciding to
+deploy it, and a rollback meant first working out which build had been running.
+
+**Decision:** the image tag is the full commit SHA, read from `BACKEND_IMAGE_TAG` in the
+droplet's `.env`. Compose refuses to start without it (`${BACKEND_IMAGE_TAG:?...}`), so it
+can never silently fall back to `latest`. `ops/deploy.sh <sha>` is the only way it
+changes: it pulls the image *before* touching the running API (a typo or an unpublished
+build stops there, with the old tag restored), recreates the API, and logs each deploy
+with the previous SHA in `/root/deploys.log`, so a rollback is `deploy.sh <previous sha>`.
+The cron ingestion jobs use the same pinned image, since they run through the `api`
+service.
+
+**Alternative considered:** pinning by image digest (`@sha256:...`) instead of the SHA
+tag. A digest is immutable even if someone re-pushed a tag, but it's unreadable and
+doesn't map back to a commit at a glance. CI never re-pushes a SHA tag, so the SHA gives
+the same guarantee in practice and reads as "this commit".
+
+## 2026-12-04 — The hourly EEA job upserts only recent rows, not the whole year
+
+**Before:** each EEA up-to-date file holds a station's whole year so far, and every hourly
+run upserted all of it: about 371,000 rows (49 stations × ~8,000 hours), about 2 minutes,
+to add roughly one new hour per station. The time and memory grew every week of the year,
+on the droplet that ran out of memory on 2026-12-03
+([incident report](incidents/2026-12-03-api-out-of-memory.md)).
+
+**Decision:** before upserting, the job reads each station's newest stored `start_utc`
+and keeps only rows from that hour minus a 48-hour safety margin onwards
+(`rows_since_latest_stored` in `ingestion/measurements.py`). That is about 50 rows per
+station, around 2,500 in all. A station with nothing stored yet keeps every row.
+
+The newest hour per station comes from a `LATERAL` join, the same shape as
+`GET /stations/current` (2026-12-02 entry): for each station, one backward read of the
+primary key `(station_code, start_utc)`, stopping at the first row. A
+`GROUP BY station_code` with `max(start_utc)` would read every row of the table.
+
+**Why a margin, and why 48 hours:** the EEA feed is not strictly append-only. A station
+can deliver an hour late, and a recent value can be corrected or invalidated. Re-upserting
+the last two days picks those up, at a cost of about 50 rows per station.
+
+**Known gap:** a correction to an hour more than 48 hours before a station's newest stored
+hour is not picked up by the hourly run. Up-to-date values are provisional anyway: the
+yearly verified dataset replaces them, and a verified row always wins over an up-to-date
+one.
+
+**Not changed:** the download step. The `/ParquetFile/urls` endpoint the job calls hands
+back ready-made files, one per station for the whole year, so the job still downloads and
+reads all 49 every hour. Whether the EEA service can return only recent hours is untested;
+filtering before the database write is the part fully under our control.

@@ -111,11 +111,14 @@ did not fit.
 | 1 GB swap file | droplet | Done |
 | Memory alert | DigitalOcean dashboard | Done |
 | Read `memory.log` after 1–2 weeks: keep the 1 GB droplet, or resize | droplet | Open |
-| The EEA job re-upserts the whole year (~371,000 rows, ~2 minutes) every hour: write only new rows | `ingestion/` | Open |
+| The EEA job re-upserts the whole year (~371,000 rows, ~2 minutes) every hour: write only new rows | `ingestion/` | Done: only the last 48 hours per station |
 | `cams-forecasts` re-processes every downloaded file daily, a list that only grows: process only new files | `ingestion/` | Open |
 | Confirm SSH accepts keys only, no passwords | droplet | Open |
+| Restart the API when it hangs (alive, but failing its health check) | `ops/restart-unhealthy.sh` | Done |
+| Nightly database backup, copied off the droplet daily | `ops/backup-database.sh`, `ops/mac/` | Done |
+| The droplet runs a pinned image (a commit SHA), deployed and rolled back with one script | `ops/deploy.sh` | Done |
 
-The decisions behind the first four rows, with the alternatives considered, are in
+The decisions behind these rows, with the alternatives considered, are in
 [`docs/decisions.md`](../decisions.md) (2026-12-04).
 
 ## Lessons

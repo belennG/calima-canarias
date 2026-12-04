@@ -108,3 +108,12 @@ was pushed.
 
 **Lesson:** a provider's guidance changes over time, and code changes too. Check the
 current source before a claim goes into the docs, not after.
+
+- **2026-12-04, backups.** (1) Claude's `sed` command meant for the installed copy of the
+  launchd `.plist` also rewrote the repo copy, putting a personal home path into a file
+  meant to be committed. Caught by checking the file before commit; the placeholder was
+  restored. (2) The first restore test "failed": the script started restoring as soon as
+  `pg_isready` passed, but the PostGIS image restarts its server once after setup, which
+  cut the restore off. Caught by keeping the container and reading `docker logs`
+  (`fast shutdown request`, `oom=false`). Lesson: read the logs before assuming the data
+  is bad; for a fresh container, wait for `init process complete`.

@@ -11,11 +11,14 @@ tags the dataset explicitly instead of ingestion trusting that column.
 """
 
 import glob
+from datetime import datetime, timedelta
 
 import pandas as pd
+from sqlalchemy import select, true
+from sqlalchemy.orm import Session
 
 from calima_api.ingestion.paths import DATA_DIR
-from calima_api.models import Dataset
+from calima_api.models import Dataset, Measurement, Station
 
 VERIFIED_GLOB = str(DATA_DIR / "raw" / "eea_pm10" / "*.parquet")
 UP_TO_DATE_GLOB = str(DATA_DIR / "raw" / "eea_pm10_utd" / "*.parquet")
@@ -62,3 +65,44 @@ def rows_for_known_stations(rows: list[dict], known_station_codes: set[str]) -> 
     yet (no coordinates to place it on a map) - see docs/decisions.md.
     """
     return [row for row in rows if row["station_code"] in known_station_codes]
+
+
+# The up-to-date files hold the whole year so far, but each hourly run only adds about
+# one new hour per station. Re-upserting this far back still picks up an hour a station
+# reported late, or a recent value the EEA corrected.
+UP_TO_DATE_SAFETY_MARGIN = timedelta(hours=48)
+
+
+def latest_stored_hour_per_station(session: Session) -> dict[str, datetime]:
+    """Each station's newest stored start_utc, any dataset, with or without a value.
+
+    A LATERAL join, the same shape as GET /stations/current: one backward scan of the
+    primary key (station_code, start_utc) per station, instead of a GROUP BY that reads
+    every row of the table. Stations with no rows at all are left out.
+    """
+    latest = (
+        select(Measurement.start_utc)
+        .where(Measurement.station_code == Station.station_code)
+        .order_by(Measurement.start_utc.desc())
+        .limit(1)
+        .lateral()
+    )
+    rows = session.execute(select(Station.station_code, latest.c.start_utc).join(latest, true())).all()
+    return {station_code: start_utc for station_code, start_utc in rows}
+
+
+def rows_since_latest_stored(
+    rows: list[dict],
+    latest_by_station: dict[str, datetime],
+    margin: timedelta = UP_TO_DATE_SAFETY_MARGIN,
+) -> list[dict]:
+    """Keeps only rows from each station's latest stored hour minus `margin` onwards.
+
+    A station with nothing stored yet keeps all its rows.
+    """
+    return [
+        row
+        for row in rows
+        if row["station_code"] not in latest_by_station
+        or row["start_utc"] >= latest_by_station[row["station_code"]] - margin
+    ]

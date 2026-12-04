@@ -876,3 +876,35 @@ service.
 tag. A digest is immutable even if someone re-pushed a tag, but it's unreadable and
 doesn't map back to a commit at a glance. CI never re-pushes a SHA tag, so the SHA gives
 the same guarantee in practice and reads as "this commit".
+
+## 2026-12-04 — The hourly EEA job upserts only recent rows, not the whole year
+
+**Before:** each EEA up-to-date file holds a station's whole year so far, and every hourly
+run upserted all of it: about 371,000 rows (49 stations × ~8,000 hours), about 2 minutes,
+to add roughly one new hour per station. The time and memory grew every week of the year,
+on the droplet that ran out of memory on 2026-12-03
+([incident report](incidents/2026-12-03-api-out-of-memory.md)).
+
+**Decision:** before upserting, the job reads each station's newest stored `start_utc`
+and keeps only rows from that hour minus a 48-hour safety margin onwards
+(`rows_since_latest_stored` in `ingestion/measurements.py`). That is about 50 rows per
+station, around 2,500 in all. A station with nothing stored yet keeps every row.
+
+The newest hour per station comes from a `LATERAL` join, the same shape as
+`GET /stations/current` (2026-12-02 entry): for each station, one backward read of the
+primary key `(station_code, start_utc)`, stopping at the first row. A
+`GROUP BY station_code` with `max(start_utc)` would read every row of the table.
+
+**Why a margin, and why 48 hours:** the EEA feed is not strictly append-only. A station
+can deliver an hour late, and a recent value can be corrected or invalidated. Re-upserting
+the last two days picks those up, at a cost of about 50 rows per station.
+
+**Known gap:** a correction to an hour more than 48 hours before a station's newest stored
+hour is not picked up by the hourly run. Up-to-date values are provisional anyway: the
+yearly verified dataset replaces them, and a verified row always wins over an up-to-date
+one.
+
+**Not changed:** the download step. The `/ParquetFile/urls` endpoint the job calls hands
+back ready-made files, one per station for the whole year, so the job still downloads and
+reads all 49 every hour. Whether the EEA service can return only recent hours is untested;
+filtering before the database write is the part fully under our control.

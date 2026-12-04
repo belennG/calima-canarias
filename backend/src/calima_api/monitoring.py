@@ -2,7 +2,7 @@
 
 Errors only: no tracing, profiling or logs (see docs/decisions.md). Nothing is sent
 unless SENTRY_DSN is set, so tests and local runs without it stay silent. The SDK reads
-SENTRY_DSN, SENTRY_ENVIRONMENT and SENTRY_RELEASE from the environment by itself.
+SENTRY_DSN and SENTRY_RELEASE from the environment by itself.
 """
 
 import os
@@ -37,5 +37,11 @@ def init_sentry(**options: Any) -> bool:
     """
     if not os.environ.get("SENTRY_DSN"):
         return False
-    sentry_sdk.init(data_collection=DATA_COLLECTION, **options)
+    sentry_sdk.init(
+        # The SDK's own default is "production". Production must say so explicitly
+        # (docker-compose.prod.yml), so a run on a laptop is never mistaken for it.
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "development"),
+        data_collection=DATA_COLLECTION,
+        **options,
+    )
     return True

@@ -18,7 +18,9 @@ services:
       retries: 10
 
   api:
-    image: ghcr.io/belenng/calima-canarias-backend:latest
+    # Pinned to one CI build (a commit SHA) in the droplet's .env, never `latest`, so
+    # this file plus .env say exactly which code runs. Change it with ops/deploy.sh.
+    image: ghcr.io/belenng/calima-canarias-backend:${BACKEND_IMAGE_TAG:?set BACKEND_IMAGE_TAG in .env to a commit SHA}
     restart: unless-stopped
     environment:
       - DB_HOST=db

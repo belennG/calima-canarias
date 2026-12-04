@@ -786,3 +786,25 @@ data-freshness check. Known limits of the GitHub Actions version:
 - Every failed run sends an email while an outage lasts.
 - Notifications go to whoever last edited the workflow's `cron` line.
 - GitHub disables scheduled workflows in a public repo after 60 days without activity.
+
+## 2026-12-04 — The droplet runs a pinned backend image, not `latest`
+
+**Before:** `docker-compose.prod.yml` used `ghcr.io/belenng/calima-canarias-backend:latest`.
+CI already tags every build twice (`:latest` and `:<commit SHA>`), but `latest` moves to
+the newest build on every merge. So the files on the droplet never said which code was
+running, any `docker compose pull` could bring in new code without anyone deciding to
+deploy it, and a rollback meant first working out which build had been running.
+
+**Decision:** the image tag is the full commit SHA, read from `BACKEND_IMAGE_TAG` in the
+droplet's `.env`. Compose refuses to start without it (`${BACKEND_IMAGE_TAG:?...}`), so it
+can never silently fall back to `latest`. `ops/deploy.sh <sha>` is the only way it
+changes: it pulls the image *before* touching the running API (a typo or an unpublished
+build stops there, with the old tag restored), recreates the API, and logs each deploy
+with the previous SHA in `/root/deploys.log`, so a rollback is `deploy.sh <previous sha>`.
+The cron ingestion jobs use the same pinned image, since they run through the `api`
+service.
+
+**Alternative considered:** pinning by image digest (`@sha256:...`) instead of the SHA
+tag. A digest is immutable even if someone re-pushed a tag, but it's unreadable and
+doesn't map back to a commit at a glance. CI never re-pushes a SHA tag, so the SHA gives
+the same guarantee in practice and reads as "this commit".

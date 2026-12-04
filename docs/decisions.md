@@ -786,3 +786,32 @@ data-freshness check. Known limits of the GitHub Actions version:
 - Every failed run sends an email while an outage lasts.
 - Notifications go to whoever last edited the workflow's `cron` line.
 - GitHub disables scheduled workflows in a public repo after 60 days without activity.
+
+## 2026-12-04 — Restart the API when it hangs, not only when it exits
+
+**The gap:** `restart: unless-stopped` (previous entry) only acts when a container
+*exits*. A frozen API, alive but not answering, never exits, so Docker leaves it frozen.
+That is close to what happened in the ~15 minutes before the 2026-12-03 kill
+([incident report](incidents/2026-12-03-api-out-of-memory.md)). The image's health check
+(`backend/Dockerfile`: every 30 seconds, 3 retries) already marks that state as
+`unhealthy`, but plain Docker (unlike Swarm or Kubernetes) does nothing with it.
+
+**Decision:** `ops/restart-unhealthy.sh`, run by cron every 5 minutes. It asks Docker for
+the API container's health and, only when it is `unhealthy`, restarts it and logs the
+restart to `/root/restart-unhealthy.log`. A missing container is only logged: the restart
+policy and the uptime check already cover that case. Worst case from a hang to a restart
+is about 6.5 minutes: ~1.5 minutes for the health check to give up, plus up to 5 until
+the next cron run.
+
+**Alternative considered:** the ready-made `autoheal` container, which does the same
+thing. Rejected for this droplet:
+- It is another image to trust and update.
+- It costs memory on a 1 GB machine.
+- It needs the Docker socket mounted inside it, which gives it full control of Docker.
+
+The script is about 20 lines, readable in full, and tested alongside the other ops
+scripts (`ops/tests/test-ops-scripts.sh`) with the same fake `docker`.
+
+**Known risk:** an API that hangs again right after every restart would restart every 5
+minutes. That is still better than staying frozen, the uptime check emails either way,
+and the log makes the pattern visible.

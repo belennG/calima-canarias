@@ -33,6 +33,10 @@ services:
       - CALIMA_DATA_DIR=/app/data
       - CDSAPI_URL=${CDSAPI_URL}
       - CDSAPI_KEY=${CDSAPI_KEY}
+      # Error reporting for the API and the cron ingestion jobs (backend/src/calima_api/
+      # monitoring.py). Empty SENTRY_DSN means nothing is sent.
+      - SENTRY_DSN=${SENTRY_DSN}
+      - SENTRY_ENVIRONMENT=production
     volumes:
       - ingestion_data:/app/data
     depends_on:

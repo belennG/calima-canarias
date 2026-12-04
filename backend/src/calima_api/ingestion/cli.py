@@ -29,6 +29,7 @@ from calima_api.ingestion.measurements import (
 )
 from calima_api.ingestion.stations import build_stations
 from calima_api.models import CamsForecast, Dataset, Measurement, Station
+from calima_api.monitoring import init_sentry
 
 # Keeps each INSERT's bind-parameter count well under Postgres's limit (5 columns x
 # 5000 rows = 25000 params per statement).
@@ -41,7 +42,10 @@ logger = logging.getLogger(__name__)
 
 @app.callback()
 def main() -> None:
-    """Keeps Typer from collapsing to a single command while there is only one."""
+    """Runs before every command. Also keeps Typer from collapsing to a single command."""
+    # A failing cron job (EEA, CAMS) is reported like an API error, not only written to
+    # its log file on the droplet.
+    init_sentry()
 
 
 @app.command("stations")

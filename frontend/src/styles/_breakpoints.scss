@@ -1,0 +1,19 @@
+// One breakpoint for the whole app, so every page switches to its phone layout at the
+// same width. 640px covers phones in portrait; tablets and up keep the desktop layout.
+$phone-max-width: 640px;
+
+@mixin phone {
+  @media (max-width: $phone-max-width) {
+    @content;
+  }
+}
+
+// Below this width a map is too narrow to give up a 220-300px legend beside or over it
+// (tablets in portrait included), so legends move below the map instead.
+$narrow-max-width: 960px;
+
+@mixin narrow {
+  @media (max-width: $narrow-max-width) {
+    @content;
+  }
+}

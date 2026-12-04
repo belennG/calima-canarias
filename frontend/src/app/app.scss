@@ -1,3 +1,5 @@
+@use '../styles/breakpoints' as *;
+
 .top-accent {
   height: 4px;
   background: var(--color-primary);
@@ -14,10 +16,19 @@ nav {
   z-index: 10;
   background: white;
 
+  // Phones: the four links wrap onto a second line instead of each link wrapping
+  // inside itself ("Precisión del pronóstico" took three lines).
+  @include phone {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+
   a {
     color: var(--color-text-muted);
     text-decoration: none;
     font-weight: 600;
+    white-space: nowrap;
 
     &.active {
       color: var(--color-primary);

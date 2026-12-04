@@ -1,15 +1,14 @@
 <h1>Episodio #{{ episodeId }}</h1>
 
-<div class="map-row">
+<div class="map-layout">
   <div #mapContainer class="map"></div>
+  <arcgis-time-bar
+    #timeBar
+    mode="instant"
+    show-play
+    show-next
+    show-previous
+    show-time-extent
+  ></arcgis-time-bar>
   <arcgis-legend #legend></arcgis-legend>
 </div>
-
-<arcgis-time-bar
-  #timeBar
-  mode="instant"
-  show-play
-  show-next
-  show-previous
-  show-time-extent
-></arcgis-time-bar>

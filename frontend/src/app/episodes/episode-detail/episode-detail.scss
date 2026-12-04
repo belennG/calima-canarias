@@ -1,24 +1,49 @@
+@use '../../../styles/breakpoints' as *;
+
 :host {
   display: block;
+  padding: 0 1rem 1rem;
 }
 
-.map-row {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
+// Wide screens: map with the legend to its right, the time bar under both.
+// Narrow screens (phones, tablets in portrait): one column, with the time bar straight
+// under the map it controls and the legend after it, so the map keeps the full width.
+.map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px; // minmax(0, ...) lets the map shrink below its content's width
+  grid-template-areas:
+    'map legend'
+    'time-bar time-bar';
+  gap: 0.5rem 1rem;
+  align-items: start;
+
+  @include narrow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'map'
+      'time-bar'
+      'legend';
+  }
 }
 
 .map {
-  flex: 1;
-  height: 500px; // mismo approach que en Map, ver su comentario
-}
+  grid-area: map;
+  // MapView fills its container, so the container needs an explicit height.
+  height: 500px;
 
-arcgis-legend {
-  width: 220px;
-  flex-shrink: 0;
+  @include phone {
+    // Shorter than the screen, so a finger can still reach the page around the map to
+    // scroll past it instead of panning it.
+    height: 60svh;
+  }
 }
 
 arcgis-time-bar {
+  grid-area: time-bar;
   display: block;
-  margin-top: 0.5rem;
+}
+
+arcgis-legend {
+  grid-area: legend;
+  width: auto; // the component's own default is a fixed 300px
 }

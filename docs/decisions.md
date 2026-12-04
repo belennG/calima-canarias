@@ -786,3 +786,29 @@ data-freshness check. Known limits of the GitHub Actions version:
 - Every failed run sends an email while an outage lasts.
 - Notifications go to whoever last edited the workflow's `cron` line.
 - GitHub disables scheduled workflows in a public repo after 60 days without activity.
+
+## 2026-12-04 — Mobile layout: legends move below the map, placed by CSS
+
+**The problem:** at 375px wide, the Now page's legend (added inside the map with
+`view.ui.add`) covered 466 of the map's 500px height and two thirds of its width, and cut
+off its own labels. The episode page
+put a 220px legend beside the map, leaving the map 139px wide. Both tables made every
+page scroll sideways, and the nav squeezed "Precisión del pronóstico" onto three lines.
+
+**Decision:**
+- The legend stays where the template puts it, next to the map container, and CSS
+  places it: over the map's corner on wide screens, below the map under 960px. On the
+  episode page a CSS grid does the same, with the time bar kept straight under the map
+  it controls.
+- Two breakpoints in `src/styles/_breakpoints.scss`: 640px (phones) for nav, padding,
+  tables and map height, and 960px (tablets in portrait too) for legends only. Below
+  960px a map is too narrow to give up 220-300px to a legend over or beside it.
+- Wide tables scroll sideways inside their card (`.table-scroll`) instead of moving the
+  whole page.
+- On phones, maps are `60svh` tall rather than 500px, so there is always page left
+  around the map to scroll with instead of panning the map.
+
+**Alternative considered:** keeping `view.ui.add` and moving the legend's DOM node in and
+out of the map view from TypeScript with a `matchMedia` listener. It works, but it puts
+layout in two places (TypeScript and SCSS) and needs a listener cleaned up on destroy;
+CSS alone does it.

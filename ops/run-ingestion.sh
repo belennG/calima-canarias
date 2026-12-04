@@ -50,7 +50,8 @@ case "${1:-}" in
     log "cams: download started"
     ingest download-cams-latest
     # Processing does need the lock. Wait rather than skip: CAMS runs once a day, and a
-    # skipped run is a day of forecasts that never reaches the database.
+    # skipped run would hold the day's forecasts back until tomorrow's run reads the
+    # file (cams-forecasts processes every downloaded file, not just the newest).
     if ! flock --wait "$CAMS_LOCK_WAIT_SECONDS" 9; then
       log "cams: gave up after waiting ${CAMS_LOCK_WAIT_SECONDS}s for the lock"
       exit 1

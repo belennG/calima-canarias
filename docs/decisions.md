@@ -941,13 +941,19 @@ know who the visitor was.
   `password`, but not a password inside a connection string or a dict, which is how the
   database driver holds it while connecting. File, line, function and the source lines
   around each frame are still sent, which is usually enough to find the cause.
+- No location. Sentry works out an approximate location (country and city) from the
+  address each report arrives from, even with all of the above off. Sentry's "Prevent
+  Storing of IP Addresses" setting doesn't stop that, according to its docs. What does is
+  an Advanced Data Scrubbing rule, set in both projects' settings (Security & Privacy), not
+  in code: `[Remove] [Anything] from [$user.geo.**]`. Recreate it there if a project is
+  ever recreated.
 
 `backend/tests/test_monitoring.py` checks the IP header and the local variables against
 events captured in memory, and each test fails if its setting is removed.
 
 Checked on real events in Sentry: no IP address, no IP header, no cookies, 0 of 27 frames
-with variables. **Known gap:** Sentry still derives an approximate location (country and
-city) from the address each report arrives from, and stores that, not the address.
+with variables. Before the location rule, a test event stored "Santa Cruz de Tenerife";
+after it, a new event in each project stored no location.
 
 **The frontend DSN is public.** Like the ArcGIS key, it ends up in the browser. It only
 allows sending events to this project, not reading them.

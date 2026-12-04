@@ -127,7 +127,7 @@ GitHub renders this diagram automatically wherever this file is viewed on github
   rolls back.
 - **Errors reported:** errors in the API, the cron ingestion jobs and visitors' browsers
   go to Sentry (EU region), tagged with the deployed commit. Reports leave out visitor IP
-  addresses, cookies and local variables
+  addresses and location, cookies and local variables
   ([decision](docs/decisions.md#2026-12-04--error-reporting-with-sentry-errors-only-without-visitor-ips)).
 
 Most of these came out of a real outage, written up in

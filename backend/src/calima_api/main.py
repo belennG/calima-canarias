@@ -3,7 +3,11 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from calima_api.monitoring import init_sentry
 from calima_api.routers import episode_measurements, episodes, stations, verification
+
+# Before the app exists, so the SDK instruments FastAPI from the first request.
+init_sentry()
 
 app = FastAPI(
     title="Calima API",

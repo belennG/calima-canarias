@@ -117,3 +117,19 @@ current source before a claim goes into the docs, not after.
   cut the restore off. Caught by keeping the container and reading `docker logs`
   (`fast shutdown request`, `oom=false`). Lesson: read the logs before assuming the data
   is bad; for a fresh container, wait for `init process complete`.
+
+- **2026-12-04, Sentry.** (1) Claude ran `uv add` and `npm install` in the shared
+  checkout while María had switched it to another branch, so the Sentry dependencies
+  landed on `feature/mobile-layout`. Caught by `git status` showing unexpected staged
+  files after her merge. Fixed by moving the work to its own `git worktree`. Lesson: when
+  two people (or a person and an agent) work at once, each gets their own worktree.
+  (2) The first privacy probe wrote fake secrets as string literals and found them in the
+  event, but through the source lines Sentry sends around each frame, not through the
+  variables under test. Caught by reading where in the event each match sat. Rewritten
+  with random values read from the environment, the probe then found a real leak: a
+  password inside a connection string survives Sentry's variable denylist. Lesson: a
+  privacy test must make the secret reachable only through the path it is testing.
+  (3) Claude committed the backend setup without an `environment`. The Python SDK's
+  default is `production`, so every laptop run would have been reported as production.
+  Caught while choosing the frontend's environment (from Netlify's `CONTEXT`), before any
+  test error was sent; fixed with a `development` default in the next commit.

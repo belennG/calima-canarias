@@ -19,6 +19,11 @@ mkdir -p "$WORK_DIR/bin" "$WORK_DIR/compose"
 cat > "$WORK_DIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "$(date +%s.%N) $*" >> "$DOCKER_CALLS_FILE"
+# Answers the two questions restart-unhealthy.sh asks; every other call prints nothing.
+case "$*" in
+  *"ps --quiet api"*) echo "${FAKE_API_CONTAINER_ID:-}" ;;
+  "inspect "*) echo "${FAKE_API_HEALTH:-healthy}" ;;
+esac
 EOF
 chmod +x "$WORK_DIR/bin/docker"
 
@@ -110,6 +115,32 @@ if [[ $(wc -l < "$LOG_FILE") -eq 2 ]] && ! grep -Evq "$line_pattern" "$LOG_FILE"
   pass "each run appends one well-formed line"
 else
   fail "log-memory lines: $(cat "$LOG_FILE")"
+fi
+
+echo "== restart-unhealthy.sh"
+
+reset_docker_calls
+FAKE_API_CONTAINER_ID=abc123 FAKE_API_HEALTH=healthy run "$OPS_DIR/restart-unhealthy.sh"
+if [[ $status -eq 0 && $(docker_call_count) -eq 2 && -z $output ]]; then
+  pass "a healthy api is left alone, and nothing is logged"
+else
+  fail "healthy api (status=$status, output: $output, calls: $(cat "$DOCKER_CALLS_FILE"))"
+fi
+
+reset_docker_calls
+FAKE_API_CONTAINER_ID=abc123 FAKE_API_HEALTH=unhealthy run "$OPS_DIR/restart-unhealthy.sh"
+if [[ $status -eq 0 && $(docker_call 3) == *"restart abc123" && $output == *"api restarted"* ]]; then
+  pass "an unhealthy api is restarted, and the restart is logged"
+else
+  fail "unhealthy api (status=$status, output: $output, calls: $(cat "$DOCKER_CALLS_FILE"))"
+fi
+
+reset_docker_calls
+FAKE_API_CONTAINER_ID= run "$OPS_DIR/restart-unhealthy.sh"
+if [[ $status -eq 0 && $(docker_call_count) -eq 1 && $output == *"not found"* ]]; then
+  pass "a missing api container is logged, without failing"
+else
+  fail "missing api (status=$status, output: $output)"
 fi
 
 echo

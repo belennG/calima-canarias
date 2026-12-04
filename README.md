@@ -1,6 +1,7 @@
 # Calima Canarias
 
 [![CI](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml)
+[![Uptime](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml)
 
 Analysis of Saharan dust (calima) episodes in the Canary Islands: recent evolution, how
 accurate the forecasts were, and what the episodes affect (health, aviation). See
@@ -69,7 +70,8 @@ licence text behind each row above.
 backend/        FastAPI app, models, ingestion commands, analysis (see backend/README.md)
 frontend/       Angular app
 geoserver/      GeoServer config (workspaces, layers, styles)
-docs/           data-sources.md, decisions.md (short ADRs)
+ops/            the droplet's crontab and scripts (ingestion lock, memory log), with tests
+docs/           data-sources.md, decisions.md (short ADRs), incidents/ (write-ups)
 docker-compose.yml
 ```
 
@@ -97,9 +99,25 @@ flowchart LR
 
     CI["GitHub Actions\n(lint, test, build)"] -->|push image| GHCR[("GHCR")]
     GHCR -.->|pull on deploy| API
+    Uptime["GitHub Actions\n(uptime check, every 15 min)"] -.->|HTTPS| Caddy
 ```
 
 GitHub renders this diagram automatically wherever this file is viewed on github.com.
+
+### Running in production
+
+- **Self-healing:** every container restarts after a crash or a droplet reboot.
+- **One ingestion job at a time:** the cron jobs share a lock (`ops/run-ingestion.sh`),
+  so two memory-heavy Python processes never run beside the API at once.
+- **Monitored from outside:** a scheduled GitHub Actions workflow checks every 15 minutes
+  that the API answers and that its newest reading is under 6 hours old. A failure emails
+  the maintainer.
+- **Measured:** memory and swap use are logged every 10 minutes, to decide with data
+  whether the 1 GB droplet is enough.
+
+All four came out of a real outage, written up in
+[`docs/incidents/2026-12-03-api-out-of-memory.md`](docs/incidents/2026-12-03-api-out-of-memory.md):
+the API was killed for running out of memory and stayed down for 23 hours.
 
 ## Database schema
 

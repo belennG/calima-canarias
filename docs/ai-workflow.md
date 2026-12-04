@@ -70,3 +70,41 @@ scan per station, stopped by `LIMIT 1` — 6ms.
 and this planner. `EXPLAIN ANALYZE` before shipping a query fix, every time — the rejected
 attempt is kept in `docs/decisions.md` alongside the one that worked, numbers included, so
 the reasoning survives.
+
+## 2026-12-04 — A plausible suspect from reading code, ruled out by the kernel's own report
+
+**What happened:** the API had been killed for running out of memory (exit code 137,
+`OOMKilled=true`) at 11:45, which matched no cron's *start* time. Claude read that as
+"no cron involved", and from reading the code named the forecast-verification endpoints
+as the leading suspect: they build per-station, per-day dictionaries inside the API
+process.
+
+**How we caught it:** the suspect was labelled a hypothesis, and María was asked for the
+evidence before anything changed. The API's logs showed those requests had finished
+fine well before the kill. The kernel's OOM report showed the API was the *victim*, the
+largest process, while the hourly EEA ingestion job (started at 11:15 and still running
+at 11:45) used memory beside it. Full write-up in
+`docs/incidents/2026-12-03-api-out-of-memory.md`.
+
+**Lesson:** reading code gives suspects, not causes. In an incident, get the system's own
+record first: exit code, Docker's OOM flag, the kernel's report. And "the time matches no
+job's start" is not "no job was running": a job that started earlier can still be going.
+
+## 2026-12-04 — Two claims from memory, corrected by checking the source before documenting them
+
+**What happened:** while planning the fixes for the outage above:
+- Claude stated that DigitalOcean recommends *against* swap on its droplets, because of
+  SSD wear. That warning existed in older versions of DigitalOcean's tutorial. The
+  current one presents swap as a buffer while right-sizing, and recommends more RAM if a
+  server relies on swap regularly.
+- A comment in `ops/run-ingestion.sh` said a skipped CAMS processing run loses that
+  day's forecasts. `cams-forecasts` re-reads every downloaded file, so a skipped run only
+  delays them by a day.
+
+**How we caught it:** before writing either claim into `docs/decisions.md`, Claude read
+the current tutorial in the browser (a plain fetch returned only the page's navigation)
+and read the `cams-forecasts` command's code. Both corrections landed before the branch
+was pushed.
+
+**Lesson:** a provider's guidance changes over time, and code changes too. Check the
+current source before a claim goes into the docs, not after.

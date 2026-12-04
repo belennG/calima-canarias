@@ -2,6 +2,9 @@ services:
   db:
     image: postgis/postgis:16-3.6
     platform: linux/amd64
+    # Every service: come back after a crash or a droplet reboot, but stay down if it
+    # was stopped on purpose (see docs/incidents/2026-12-03-api-out-of-memory.md).
+    restart: unless-stopped
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -16,6 +19,7 @@ services:
 
   api:
     image: ghcr.io/belenng/calima-canarias-backend:latest
+    restart: unless-stopped
     environment:
       - DB_HOST=db
       - POSTGRES_USER=${POSTGRES_USER}
@@ -35,6 +39,7 @@ services:
 
   caddy:
     image: caddy:2
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"

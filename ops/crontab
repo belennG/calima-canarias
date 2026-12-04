@@ -1,0 +1,11 @@
+# root's crontab on the droplet. Install (this replaces the whole crontab) with:
+#   crontab /root/calima-canarias/ops/crontab
+# Check what is installed with: crontab -l
+#
+# Times are UTC: the droplet's system clock runs on UTC.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# m    h  dom mon dow  command
+15     *  *   *   *    /root/calima-canarias/ops/run-ingestion.sh eea  >> /root/eea-cron.log  2>&1
+0      6  *   *   *    /root/calima-canarias/ops/run-ingestion.sh cams >> /root/cams-cron.log 2>&1
+*/10   *  *   *   *    /root/calima-canarias/ops/log-memory.sh

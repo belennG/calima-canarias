@@ -1,0 +1,47 @@
+name: Uptime
+
+# Checks the live API from outside the droplet every 15 minutes, so an outage can't go
+# unnoticed the way the 2026-12-03 one did for 23 hours. A failed run makes GitHub
+# email the repo owner. Background: docs/incidents/2026-12-03-api-out-of-memory.md.
+
+on:
+  schedule:
+    # Off the hour on purpose: GitHub delays scheduled runs most at the start of the hour.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Live API is up and its data is fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      API_URL: https://api.estudiombg.es
+      # The newest reading is normally 1-3 hours old (the EEA's own publishing lag).
+      # Older than this means the hourly EEA ingestion has most likely stopped.
+      MAX_READING_AGE_HOURS: 6
+
+    steps:
+      - name: API answers /health
+        # The retries ride out a short blip, like a container restarting, before failing.
+        run: curl --fail --silent --show-error --max-time 30 --retry 2 --retry-delay 15 "$API_URL/health"
+
+      - name: Newest station reading is recent
+        run: |
+          newest_start_utc=$(curl --fail --silent --show-error --max-time 60 --retry 2 --retry-delay 15 \
+            "$API_URL/api/v1/stations/current" \
+            | jq -r '[.features[].properties.start_utc | select(. != null)] | max')
+          if [[ -z "$newest_start_utc" || "$newest_start_utc" == "null" ]]; then
+            echo "::error::/api/v1/stations/current returned no readings at all"
+            exit 1
+          fi
+          age_hours=$(( ($(date -u +%s) - $(date -u -d "${newest_start_utc}Z" +%s)) / 3600 ))
+          echo "Newest reading starts at $newest_start_utc UTC, ${age_hours}h ago"
+          if (( age_hours >= MAX_READING_AGE_HOURS )); then
+            echo "::error::Newest station reading is ${age_hours}h old (limit: ${MAX_READING_AGE_HOURS}h). Is the hourly EEA ingestion cron running?"
+            exit 1
+          fi

@@ -721,3 +721,68 @@ more of the table and run the same full scan faster in absolute terms, but it wo
 still be a full scan, and `measurements` grows every hour now. The real fix is
 algorithmic (don't touch 5.8M rows to answer a 56-row question); droplet size only
 changes how badly an inefficient query hurts, not whether it is efficient.
+
+## 2026-12-04 — Production resilience, after the API was killed for running out of memory
+
+**Context:** on 2026-12-03 the kernel's out-of-memory killer killed the API on the 1 GB
+droplet while the hourly EEA ingestion job ran beside it, and the API stayed down for 23
+hours. Full write-up, with the evidence:
+[`docs/incidents/2026-12-03-api-out-of-memory.md`](incidents/2026-12-03-api-out-of-memory.md).
+Four decisions came out of it.
+
+**1. `restart: unless-stopped` on every service in `docker-compose.prod.yml`.**
+Alternatives: `always` also restarts a container that was stopped on purpose, once the
+Docker daemon itself restarts (after a reboot, for instance); `on-failure` restarts only
+after a crash. `unless-stopped` covers crashes and reboots, and still respects a
+deliberate `docker compose stop`.
+
+**2. Swap now, measure, resize only if the numbers say so.** A 1 GB swap file was added
+on the droplet instead of resizing to 2 GB straight away, which would roughly double the
+monthly cost. DigitalOcean's current Ubuntu swap tutorial supports exactly this: swap as
+a buffer while right-sizing, and more RAM for a server that relies on swap regularly. To
+tell which case this droplet is, `ops/log-memory.sh` logs available memory, swap used,
+and the kernel's swap-in/swap-out counters every 10 minutes. The decision rule, after 1-2
+weeks:
+- Swap used, but the counters nearly flat: idle memory parked on disk. Keep the droplet.
+- Counters climbing every hour: the machine keeps moving memory to and from disk because
+  it is short of RAM. Resize.
+
+`vm.swappiness` stays at Ubuntu's default (60) for now. The tutorial suggests 10 for
+general servers, but here swap is meant to park the idle API's memory and keep Postgres's
+file cache, which a higher value favours. To revisit with the log's numbers.
+
+**3. Memory-heavy ingestion steps run one at a time, under one `flock` lock**
+(`ops/run-ingestion.sh`, called from `ops/crontab`; both now live in the repo instead of
+only in root's crontab on the droplet).
+- **EEA skips its hourly run if the lock is held.** That is safe: every run re-reads each
+  station's full up-to-date file, so the next hour catches up.
+- **CAMS processing waits up to 30 minutes for the lock instead.** A skipped run would
+  hold the day's forecasts back until the next day's run picked the file up.
+- **The CAMS download runs outside the lock.** It mostly waits in the Copernicus queue,
+  which can take hours (see the 2026-12-02 CAMS cron entry), and holding the lock
+  meanwhile would skip every hourly EEA run.
+
+Alternatives considered:
+- **Spacing the jobs out in the schedule alone.** No fixed schedule can guarantee anything
+  when one job's duration ranges from minutes to hours.
+- **`docker compose exec` into the running API container, instead of a new container per
+  job.** It saves only the container overhead (a few MB), not the Python process's
+  memory. It would also tie ingestion to the API: during the outage the data kept
+  flowing only because the jobs had their own containers.
+
+The scripts are tested in CI on Linux (`ops/tests/test-ops-scripts.sh`, in a new `ops`
+job), with real `flock` and a fake `docker`.
+
+**4. An external uptime check in GitHub Actions** (`.github/workflows/uptime.yml`). Every
+15 minutes, GitHub's own runners call `/health` and check that the newest station reading
+is under 6 hours old (normally 1-3 hours, the EEA's own publishing lag). The second check
+catches the API being up while ingestion has silently stopped, which `/health` alone would
+miss. A failed run emails the repo owner.
+
+The alternative was an uptime service like UptimeRobot: faster, with one email when the
+site goes down and one when it is back, but it needs an external account and has no
+data-freshness check. Known limits of the GitHub Actions version:
+- Scheduled runs can be delayed under load, hence minutes 7/22/37/52, off the hour.
+- Every failed run sends an email while an outage lasts.
+- Notifications go to whoever last edited the workflow's `cron` line.
+- GitHub disables scheduled workflows in a public repo after 60 days without activity.

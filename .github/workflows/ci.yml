@@ -88,6 +88,17 @@ jobs:
         env:
           ARCGIS_API_KEY: ${{ secrets.ARCGIS_API_KEY }}
 
+  ops:
+    name: Ops scripts (bash tests)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # Linux-only (flock, /proc), which is why these run here and not on a Mac.
+      - name: Run ops script tests
+        run: bash ops/tests/test-ops-scripts.sh
+
   publish:
     name: Build and push backend image
     runs-on: ubuntu-latest

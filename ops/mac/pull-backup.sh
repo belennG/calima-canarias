@@ -20,6 +20,10 @@ mkdir -p "$LOCAL_DIR"
 
 # BatchMode: fail instead of waiting for a password nobody will type.
 newest=$(ssh -o BatchMode=yes -o ConnectTimeout=20 "$DROPLET" "ls -1t $REMOTE_DIR/calima-*.dump | head -n 1")
+if [[ -z "$newest" ]]; then
+  log "no backup found in $DROPLET:$REMOTE_DIR"
+  exit 1
+fi
 name=$(basename "$newest")
 
 if [[ -f "$LOCAL_DIR/$name" ]]; then

@@ -269,13 +269,12 @@ export class Now implements AfterViewInit, OnDestroy {
       zoom: 8,
     });
 
-    // The legend lives inside the map view itself (view.ui.add relocates the DOM node
-    // there), not in a flex row beside it, so the map can take the full page width.
-    // MapView's own default Zoom widget renders there too, via the theme CSS import
-    // in styles.scss.
+    // The legend stays where the template puts it, beside the map container, and
+    // now.scss places it: over the map's bottom-right corner on wide screens, below the
+    // map on phones, where it would otherwise cover most of the map. view.ui.add would
+    // move the node inside the view, where CSS can no longer take it out of the map.
     const legend = this.legendRef().nativeElement;
     legend.view = this.view;
-    this.view.ui.add(legend, 'bottom-right');
 
     try {
       await this.view.when(); // resolves once the view can actually draw, not just once it exists

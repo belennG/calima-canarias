@@ -18,4 +18,17 @@ describe('App', () => {
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
   });
+
+  it('names the author and links to her LinkedIn and to the code under every page', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const footer: HTMLElement = fixture.nativeElement.querySelector('.site-footer');
+    const links = [...footer.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+
+    expect(footer.textContent).toContain('María Belén Gatti');
+    expect(links).toEqual([
+      'https://www.linkedin.com/in/maria-belen-gatti/',
+      'https://github.com/belennG/calima-canarias#readme',
+    ]);
+  });
 });

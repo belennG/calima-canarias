@@ -98,6 +98,17 @@ else
   fail "cams giving up (status=$status, output: $output)"
 fi
 
+reset_docker_calls
+hold_lock_for_seconds 1
+DETECT_LOCK_WAIT_SECONDS=10 run "$OPS_DIR/run-ingestion.sh" detect
+wait
+if [[ $status -eq 0 && $(docker_call_count) -eq 1 &&
+      $(docker_call 1) == *"run --rm api uv run calima-ingest detect-episodes" ]]; then
+  pass "detect waits for the lock, then runs detection"
+else
+  fail "detect with a held lock (status=$status, calls: $(cat "$DOCKER_CALLS_FILE"))"
+fi
+
 run "$OPS_DIR/run-ingestion.sh" something-else
 if [[ $status -eq 2 && $output == *"Usage:"* ]]; then
   pass "an unknown job name prints usage and exits 2"

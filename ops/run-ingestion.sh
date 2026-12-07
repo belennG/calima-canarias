@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs one ingestion job on the droplet, called by cron (see ops/crontab).
 #
-# Usage: run-ingestion.sh eea|cams
+# Usage: run-ingestion.sh eea|cams|detect
 #
 # Every memory-heavy step takes the same lock file, so two of them never run at the
 # same time. Each step starts its own Python process (a `docker compose run` container)
@@ -15,6 +15,7 @@ COMPOSE_DIR=${COMPOSE_DIR:-/root/calima-canarias}
 LOCK_FILE=${LOCK_FILE:-/var/lock/calima-ingestion.lock}
 # An EEA run holds the lock for about 3 minutes, so 30 minutes is a generous wait.
 CAMS_LOCK_WAIT_SECONDS=${CAMS_LOCK_WAIT_SECONDS:-1800}
+DETECT_LOCK_WAIT_SECONDS=${DETECT_LOCK_WAIT_SECONDS:-1800}
 
 log() {
   echo "$(date -u '+%Y-%m-%d %H:%M:%S') [run-ingestion] $*"
@@ -60,8 +61,19 @@ case "${1:-}" in
     ingest cams-forecasts
     log "cams: finished"
     ;;
+  detect)
+    # Once a day: episodes are built from daily means, so running it more often would not
+    # change them. Wait rather than skip, like CAMS, or the episode list falls a day behind.
+    if ! flock --wait "$DETECT_LOCK_WAIT_SECONDS" 9; then
+      log "detect: gave up after waiting ${DETECT_LOCK_WAIT_SECONDS}s for the lock"
+      exit 1
+    fi
+    log "detect: started"
+    ingest detect-episodes
+    log "detect: finished"
+    ;;
   *)
-    echo "Usage: $0 eea|cams" >&2
+    echo "Usage: $0 eea|cams|detect" >&2
     exit 2
     ;;
 esac

@@ -997,3 +997,42 @@ The episode page set up its legend and time bar only after its measurements load
   already has.
 - `httpResource`, which makes the request itself: it would move the URL out of the
   services, which the Now page and the tests use as the one place that knows the API.
+
+## 2026-12-07 — Historial cards draw the islands, coloured by each island's own peak
+
+**Context:** Each Historial card showed the episode's overall peak, a bar and the list of
+affected islands as text. A small map of the archipelago says more at a glance: which
+islands had dust, and where it was worst. Colouring each island needs a value per island,
+and `/episodes` only returned the episode's overall peak.
+
+**Decision:**
+- **Outlines:** Eurostat GISCO's NUTS 2024 regions at 1:1 million. Each island is its own
+  NUTS-3 region (ES703-ES709), so nothing has to be matched by hand.
+  `frontend/scripts/build-island-outlines.sh` projects them to UTM 28N in PostGIS,
+  simplifies them to 300 m and writes one SVG path per island (~6 KB). The card draws
+  them as inline SVG, not as an ArcGIS map: twelve map views on one page would load the
+  SDK, a basemap and tiles twelve times.
+- **Colour:** the episode map's own scale (0 / 50 / 150 / 500 µg/m³), now shared through
+  `pm10-color-scale.ts`, so an island is the same colour on the card and on the episode
+  page. Islands without an episode are grey.
+- **Per-island peak stored at detection:** `episode_islands.peak_value` holds the highest
+  daily mean at any station on that island, within that island's dates. Detection
+  computes it with the same rule as the episode's peak (a day counts with at least 18
+  valid hours). `/episodes` returns it as `island_peaks`.
+- **Backfill in the migration:** the migration adds the column and fills it for the
+  existing episodes with one SQL statement using the same rule. Re-running detection on
+  production is not needed, and so episode IDs do not change.
+
+**Alternatives considered:**
+- **Compute the per-island peaks in the `/episodes` query:** the database planned a hash
+  join over every measurement, ~17 s. Rewritten with a `LATERAL` join it took ~0.2 s
+  warm, plus ~1.3 s of JIT compilation on a cold run, on every Historial load. The values
+  only change when detection runs, so storing them there costs nothing at read time.
+- **Fetch each episode's measurements from the card:** 12 requests of 50-180 KB on every
+  page of cards, ~2 s each on production.
+- **Colour every affected island with the episode's peak:** no extra data, but it loses
+  the information the map is for. In February 2020 Gran Canaria peaked at 1,795 µg/m³
+  and Lanzarote at 438.
+- **Draw the outlines by hand or take them from a generic SVG:** no known source or
+  licence, and shapes that drift from the real coastline.
+

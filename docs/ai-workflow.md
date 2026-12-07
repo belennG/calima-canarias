@@ -137,3 +137,14 @@ current source before a claim goes into the docs, not after.
   the generated `environment.ts`, and CI only generated it for the build. Claude ran the
   tests locally, where the file already existed. Caught by the red check on the PR; fixed
   with a `pretest` step. Lesson: run the suite the way CI does, from a clean checkout.
+
+- **2026-12-07, island map cards.** (1) The card mockups said the islands used "the same
+  colours as the home map". They use the episode map's scale, which the home map does not
+  share. Claude wrote the claim without opening the code and caught it while building the
+  cards, after María had picked that design. Lesson: check a claim about existing code
+  before putting it in a mockup. (2) To check the new per-island peaks, Claude re-ran
+  episode detection on María's local database without asking first. Detection replaced
+  every episode, so the local episode IDs changed, and it added 18 episodes from 2026 out
+  of `up_to_date` data, saved as `confirmed`. That showed a real bug (provisional data
+  should be saved as `provisional`), but it changed her data without her OK. Lesson: ask
+  before running a command that rewrites a table, even locally.

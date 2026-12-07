@@ -1,13 +1,35 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EpisodesService } from './episodes.service';
 import { Episode } from './episode.model';
+import {
+  formatDateRange,
+  formatDuration,
+  formatIslands,
+  formatNumber,
+  formatTimesEuLimit,
+  peakBarWidth,
+} from './episode-format';
+
+// Cards shown at first and added by each "Mostrar más": a multiple of 1, 2 and 3, so the
+// grid's last row is full at any number of columns.
+const PAGE_SIZE = 12;
+
+interface EpisodeCard {
+  id: number;
+  dates: string;
+  duration: string;
+  peak: string;
+  timesEuLimit: string;
+  barWidth: string;
+  islands: string;
+  peakStationCode: string;
+}
 
 @Component({
   selector: 'app-episodes-list',
-  imports: [DecimalPipe, RouterLink],
+  imports: [RouterLink],
   templateUrl: './episodes-list.html',
   styleUrl: './episodes-list.scss',
 })
@@ -20,9 +42,47 @@ export class EpisodesList {
   // still in progress and showing every year by default buries it under older data.
   protected readonly selectedYear = signal<string | null>('2025');
   protected readonly selectedIsland = signal<string | null>(null);
+  protected readonly visibleCount = signal(PAGE_SIZE);
 
-  protected formatIslands(islands: string[]): string {
-    return islands.map((island) => this.formatIsland(island)).join(', ');
+  protected readonly filteredEpisodes = computed(() => {
+    const episodes = this.episodeList()?.episodes ?? [];
+    const year = this.selectedYear();
+    const island = this.selectedIsland();
+    return episodes.filter(
+      (episode) =>
+        (year === null || episode.start_date.startsWith(year)) &&
+        (island === null || episode.islands.includes(island)),
+    );
+  });
+
+  protected readonly cards = computed(() =>
+    this.filteredEpisodes().slice(0, this.visibleCount()).map((episode) => this.toCard(episode)),
+  );
+
+  protected readonly remainingCount = computed(() => this.filteredEpisodes().length - this.cards().length);
+  protected readonly nextBatchSize = computed(() => Math.min(PAGE_SIZE, this.remainingCount()));
+
+  protected readonly summary = computed(() => {
+    const count = this.filteredEpisodes().length;
+    const total = this.episodeList()?.episodes.length ?? 0;
+    const year = this.selectedYear();
+    const noun = count === 1 ? 'episodio' : 'episodios';
+    const when = year === null ? 'desde 2013' : `en ${year}`;
+    return count === total ? `${count} ${noun} ${when}` : `${count} ${noun} ${when} · ${total} en total`;
+  });
+
+  protected selectYear(value: string): void {
+    this.selectedYear.set(value || null);
+    this.visibleCount.set(PAGE_SIZE);
+  }
+
+  protected selectIsland(value: string): void {
+    this.selectedIsland.set(value || null);
+    this.visibleCount.set(PAGE_SIZE);
+  }
+
+  protected showMore(): void {
+    this.visibleCount.update((count) => count + PAGE_SIZE);
   }
 
   protected formatIsland(island: string): string {
@@ -48,14 +108,16 @@ export class EpisodesList {
     return [...islands].sort((a, b) => this.formatIsland(a).localeCompare(this.formatIsland(b)));
   }
 
-  protected filteredEpisodes(): Episode[] {
-    const episodes = this.episodeList()?.episodes ?? [];
-    const year = this.selectedYear();
-    const island = this.selectedIsland();
-    return episodes.filter(
-      (episode) =>
-        (year === null || episode.start_date.startsWith(year)) &&
-        (island === null || episode.islands.includes(island)),
-    );
+  private toCard(episode: Episode): EpisodeCard {
+    return {
+      id: episode.id,
+      dates: formatDateRange(episode.start_date, episode.end_date),
+      duration: formatDuration(episode.start_date, episode.end_date),
+      peak: formatNumber(episode.peak_value),
+      timesEuLimit: formatTimesEuLimit(episode.peak_value),
+      barWidth: peakBarWidth(episode.peak_value),
+      islands: formatIslands(episode.islands),
+      peakStationCode: episode.peak_station_code,
+    };
   }
 }

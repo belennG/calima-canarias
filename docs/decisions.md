@@ -1138,3 +1138,27 @@ allows sending events to this project, not reading them.
   raises an alert (today only a job that runs and fails does).
 - Source maps for the frontend: the production build is minified, so its stack traces
   show one-letter names until source maps are uploaded at build time.
+
+## 2026-12-07 — Episodes built on unverified EEA data are saved as provisional
+
+**Context:** Detection reads every measurement, including the EEA's `up_to_date` readings,
+which are not validated yet and are replaced by the verified dataset about a year later.
+`save_episodes` saved every episode as `confirmed` anyway, so recent episodes looked as
+final as 2015's. Metodología also said `up_to_date` was used only for the home page.
+
+**Decision:**
+- An episode is `provisional` when any of its island-days (an island, within that
+  island's own dates in the episode) has an `up_to_date` reading; otherwise `confirmed`.
+  Detection works this out per episode (`_data_status`), so `save_episodes` no longer takes
+  one status for the whole set.
+- Re-running detection after the verified data is loaded turns them into `confirmed`.
+- `/episodes` returns `data_status`. Historial labels provisional cards and, when the
+  filters show one, explains the label above the grid. The default year stays 2025.
+
+**Alternatives considered:**
+- **Leave `up_to_date` out of detection:** simpler, and the old Metodología text would
+  have stayed true, but Historial would miss this year's episodes until the verified data
+  arrives, about a year later.
+- **Provisional per day, not per episode:** more exact, but a card can only say one thing,
+  and one unverified day is enough for the episode to change.
+

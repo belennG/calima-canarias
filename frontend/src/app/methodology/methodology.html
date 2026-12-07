@@ -77,12 +77,16 @@
 
   <h2>Los dos datasets de la EEA</h2>
   <p>
-    <strong>Verified</strong>: el histórico validado oficialmente — con casi un año de
-    atraso en publicarse. Es la base para el catálogo histórico y la verificación del
-    pronóstico. <strong>Up to date</strong>: datos casi en tiempo real, sin validar todavía
-    — se usa solo para la página "Now", para no mostrar un dato de hace meses como si fuera
-    de hoy. Un dato <code>up_to_date</code> nunca puede pisar a uno <code>verified</code>
-    ya cargado, solo al revés.
+    <strong>Verified</strong> son las mediciones que la EEA ya validó. Se publican con casi
+    un año de atraso. <strong>Up to date</strong> son las mediciones recientes, que todavía
+    no pasaron esa validación.
+  </p>
+  <p>
+    La página de inicio usa las recientes. El historial usa las dos: los episodios que
+    dependen de datos sin validar aparecen como <strong>provisionales</strong>, porque pueden
+    cambiar cuando lleguen los datos verificados. Cuando eso pasa, la detección se vuelve a
+    correr y quedan como confirmados. Un dato <code>up_to_date</code> nunca reemplaza a uno
+    <code>verified</code>; al revés, sí.
   </p>
 
   <h2>Qué período cubre cada cosa</h2>

@@ -69,6 +69,23 @@ describe('EpisodesList', () => {
     expect(card.textContent).toContain('Pico en Tenerife');
   });
 
+  it('labels a provisional episode and explains the label', async () => {
+    const provisional: EpisodeList = {
+      episodes: [{ ...EPISODE_LIST.episodes[0], start_date: '2025-03-01', end_date: '2025-03-01', data_status: 'provisional' }],
+    };
+    const page = await render(of(provisional));
+
+    expect(page.querySelector('.episode-card .provisional-badge')?.textContent).toContain('Provisional');
+    expect(page.querySelector('.provisional-note')?.textContent).toContain('todavía no validó');
+  });
+
+  it('shows no provisional label or note for confirmed episodes', async () => {
+    const page = await render(of(EPISODE_LIST));
+
+    expect(page.querySelector('.provisional-badge')).toBeNull();
+    expect(page.querySelector('.provisional-note')).toBeNull();
+  });
+
   it('shows an error with a retry button instead of loading forever when the request fails', async () => {
     const page = await render(throwError(() => new Error('timeout')));
 

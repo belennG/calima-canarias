@@ -20,6 +20,7 @@ interface EpisodeCard {
   islands: string[];
   islandPeaks: Record<string, number>;
   peakIsland: string | null;
+  provisional: boolean;
 }
 
 @Component({
@@ -67,6 +68,11 @@ export class EpisodesList {
 
   protected readonly cards = computed(() =>
     this.filteredEpisodes().slice(0, this.visibleCount()).map((episode) => this.toCard(episode)),
+  );
+
+  // Whether to explain the "Provisional" label: only when the current filters show one.
+  protected readonly hasProvisional = computed(() =>
+    this.filteredEpisodes().some((episode) => episode.data_status === 'provisional'),
   );
 
   protected readonly remainingCount = computed(() => this.filteredEpisodes().length - this.cards().length);
@@ -128,6 +134,7 @@ export class EpisodesList {
       islands: episode.islands,
       islandPeaks: episode.island_peaks ?? {},
       peakIsland: formatPeakIsland(episode.island_peaks ?? {}),
+      provisional: episode.data_status === 'provisional',
     };
   }
 }

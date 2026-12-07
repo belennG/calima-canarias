@@ -103,6 +103,34 @@ h1 {
   white-space: nowrap;
 }
 
+.card-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.provisional-badge {
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+// Above the grid, when the filters show a provisional episode.
+.provisional-note {
+  max-width: 48rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: #475569;
+
+  a {
+    color: var(--color-primary-text);
+  }
+}
+
 .peak-line {
   display: flex;
   flex-wrap: wrap;

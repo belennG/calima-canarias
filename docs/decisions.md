@@ -908,3 +908,35 @@ one.
 back ready-made files, one per station for the whole year, so the job still downloads and
 reads all 49 every hour. Whether the EEA service can return only recent hours is untested;
 filtering before the database write is the part fully under our control.
+
+## 2026-12-07 — Site icon, tab titles and share preview
+
+**Context:** the browser tab said "Frontend" with Angular's logo, and a link to the site
+pasted in WhatsApp or LinkedIn showed only the bare URL. Both are the first thing someone
+sees of the project, often before opening it.
+
+**Decision:**
+- Icon: a sun behind two bands of haze on a pale yellow square, the sky of a calima day.
+  It reads at 16px (a plain circle and two lines) and names the subject, Saharan dust,
+  rather than the site's name. Served as SVG, with a 32px `.ico` and a 180px PNG for the
+  iOS home screen.
+- Tab titles: "Página · Alisios" (`pageTitle()` in `page-title.ts`), so the page shows
+  first when tabs are narrow; the home page is "Alisios · Calima en Canarias".
+- Open Graph and Twitter card tags in `index.html`, with a 1200×630 image. Link-preview
+  bots don't run JavaScript, so the tags are static and every page shares the same
+  preview. The image shows only facts that won't go stale: what the site does, that the
+  data starts in 2013, and the highest daily mean on record (February 2020).
+- The images are rendered from HTML/SVG sources in `frontend/brand` by `render.sh`,
+  using the installed Chrome in headless mode and macOS `sips`: no image library added
+  to the project, and the sources stay editable.
+
+**Alternatives considered:**
+- A wind icon (the "alisios" are the trade winds): ties to the name, but wind is not
+  what the site measures, and the version with dust particles lost its detail at 16px.
+- Per-page previews (e.g. an episode's own map): needs server-side rendering or
+  prerendering so bots see different tags per URL. Not worth it while the site is shared
+  mostly by its home page.
+
+**Not done here:** `og:url` and `og:image` point at the Netlify address; they change if
+the site moves to its own domain. GitHub's repository preview is set by hand
+(Settings → Social preview) with the same image.

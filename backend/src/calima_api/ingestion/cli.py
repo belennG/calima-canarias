@@ -16,7 +16,7 @@ from calima_api.database import engine
 from calima_api.episodes.detection import detect_episodes, save_episodes
 from calima_api.ingestion.altitude import fetch_elevations
 from calima_api.ingestion.cams import extract_station_forecasts, forecast_files, open_forecast_dataset
-from calima_api.ingestion.cams_download import download_latest_run as download_latest_cams_run
+from calima_api.ingestion.cams_download import download_missing_runs as download_missing_cams_runs
 from calima_api.ingestion.eea_download import download_all as download_eea_up_to_date_files
 from calima_api.ingestion.measurements import (
     UP_TO_DATE_GLOB,
@@ -181,14 +181,15 @@ def ingest_measurements_up_to_date() -> None:
 
 @app.command("download-cams-latest")
 def download_cams_latest() -> None:
-    """Download today's CAMS 00 UTC forecast run (see ingestion/cams_download.py).
+    """Download the CAMS 00 UTC runs of the last few days not on disk yet (see ingestion/cams_download.py).
 
-    Run before cams-forecasts, which reads from the file this saves. Can take a long
-    time - ADS requests queue, sometimes for hours (see docs/decisions.md) - so this
-    blocks until the download finishes rather than returning early.
+    Usually that is just today's run; after a missed day it also fetches the days it
+    missed. Run before cams-forecasts, which reads from the files this saves. Can take a
+    long time - ADS requests queue, sometimes for hours (see docs/decisions.md) - so this
+    blocks until the downloads finish rather than returning early.
     """
-    target_file = download_latest_cams_run()
-    logger.info("CAMS run ready at %s", target_file)
+    saved_files = download_missing_cams_runs()
+    logger.info("Downloaded %d CAMS run(s)", len(saved_files))
 
 
 @app.command("cams-forecasts")

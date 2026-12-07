@@ -26,6 +26,7 @@ import '@arcgis/map-components/components/arcgis-time-bar';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../../environment';
 import { API_BASE_URL } from '../../config';
+import { EPISODE_PM10_COLOR_STOPS } from '../pm10-color-scale';
 
 // <arcgis-time-bar> and <arcgis-legend> are custom elements, not Angular components, so
 // TypeScript does not know their properties. This is just the part of their real API
@@ -91,12 +92,8 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
           new ColorVariable({
             field: 'value',
             // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
-            stops: [
-              { value: 0, color: '#FFF3B0', label: '0 µg/m³' },
-              { value: 50, color: '#FB8C00', label: '50 µg/m³ (límite diario UE)' },
-              { value: 150, color: '#B71C1C', label: '150 µg/m³' },
-              { value: 500, color: '#4A148C', label: '500+ µg/m³' },
-            ],
+            // Shared with the Historial cards (pm10-color-scale.ts).
+            stops: EPISODE_PM10_COLOR_STOPS.map((stop) => ({ ...stop })),
           }),
         ],
       }),

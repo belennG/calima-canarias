@@ -17,6 +17,31 @@ h1 {
   color: var(--color-text-muted);
 }
 
+// Calima days per year, above the filters. Its bars also set the year filter.
+.year-chart-card {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem;
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+
+  @include phone {
+    padding: 0.875rem 0.75rem;
+  }
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.0625rem;
+  }
+}
+
+.chart-note {
+  max-width: 48rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
 .filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 12rem));

@@ -1,0 +1,50 @@
+<div class="legend" aria-hidden="true">
+  <span><i class="swatch"></i>Confirmado</span>
+  @if (hasProvisional()) {
+    <span><i class="swatch provisional"></i>Provisional: datos de la EEA sin validar</span>
+  }
+</div>
+
+@let chart = layout();
+<svg
+  [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height"
+  role="group"
+  aria-label="Días con calima por año. Cada barra muestra los episodios de ese año."
+  [class.has-selection]="selectedYear() !== null"
+>
+  @for (tick of chart.ticks; track tick.value) {
+    <line class="grid" [attr.x1]="chart.plotLeft" [attr.x2]="chart.plotRight" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+    <text class="tick-label" [attr.x]="chart.plotLeft - 6" [attr.y]="tick.y" dy="0.32em" text-anchor="end">
+      {{ tick.value }}
+    </text>
+  }
+  @for (bar of chart.bars; track bar.year) {
+    <g
+      class="bar"
+      role="button"
+      tabindex="0"
+      [class.provisional]="bar.provisional"
+      [class.selected]="bar.year === selectedYear()"
+      [attr.aria-pressed]="bar.year === selectedYear()"
+      [attr.aria-label]="descriptions().get(bar.year)"
+      (click)="select(bar.year)"
+      (keydown.enter)="select(bar.year)"
+      (keydown.space)="$event.preventDefault(); select(bar.year)"
+      (pointerenter)="hoveredYear.set(bar.year)"
+      (pointerleave)="hoveredYear.set(null)"
+      (focus)="hoveredYear.set(bar.year)"
+      (blur)="hoveredYear.set(null)"
+    >
+      <rect class="hit-area" [attr.x]="bar.slotX" y="0" [attr.width]="bar.slotWidth" [attr.height]="chart.height" />
+      <rect class="bar-shape" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="2" />
+      <text class="value" [attr.x]="bar.centerX" [attr.y]="bar.y - 5" text-anchor="middle">{{ bar.value }}</text>
+      @if (bar.showAxisLabel) {
+        <text class="year-label" [attr.x]="bar.centerX" [attr.y]="chart.yearLabelY" text-anchor="middle">
+          {{ bar.axisLabel }}
+        </text>
+      }
+    </g>
+  }
+</svg>
+
+<p class="readout">{{ readout() }}</p>

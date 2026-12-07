@@ -10,6 +10,20 @@
   <h1>Episodios de calima</h1>
   <p class="summary">{{ summary() }}</p>
 
+  <section class="year-chart-card" aria-labelledby="year-chart-title">
+    <h2 id="year-chart-title">Días con calima por año</h2>
+    <app-year-chart
+      [years]="calimaYears()"
+      [selectedYear]="selectedYear()"
+      (yearSelected)="selectYear($event ?? '')"
+    />
+    <p class="chart-note">
+      Días en que al menos una isla estuvo en episodio, todas las islas juntas. Desde 2013 se ve
+      la evolución reciente; es poco tiempo para hablar de una tendencia climática, que suele
+      medirse en 30 años o más.
+    </p>
+  </section>
+
   <div class="filters">
     <label>
       Año

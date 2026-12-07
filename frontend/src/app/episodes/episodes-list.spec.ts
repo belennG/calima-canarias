@@ -86,6 +86,55 @@ describe('EpisodesList', () => {
     expect(page.querySelector('.provisional-note')).toBeNull();
   });
 
+  describe('days-per-year chart', () => {
+    const TWO_YEARS: EpisodeList = {
+      episodes: [
+        { ...EPISODE_LIST.episodes[0], id: 1, start_date: '2024-12-16', end_date: '2024-12-18', peak_value: 781 },
+        EPISODE_LIST.episodes[0],
+      ],
+    };
+
+    function bar(page: HTMLElement, year: string): SVGGElement {
+      return [...page.querySelectorAll<SVGGElement>('app-year-chart .bar')].find((element) =>
+        element.getAttribute('aria-label')!.startsWith(`${year}:`),
+      )!;
+    }
+
+    async function clickBar(page: HTMLElement, year: string): Promise<void> {
+      bar(page, year).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await fixture.whenStable();
+    }
+
+    it('draws one bar per year, with the selected year pressed', async () => {
+      const page = await render(of(TWO_YEARS));
+
+      expect(page.querySelectorAll('app-year-chart .bar').length).toBe(2);
+      expect(bar(page, '2024').getAttribute('aria-label')).toBe('2024: 3 días con calima, 1 episodio, pico 781 µg/m³');
+      expect(bar(page, '2025').getAttribute('aria-pressed')).toBe('true');
+      expect(page.querySelector('app-year-chart .readout')?.textContent).toContain('2025 · 1 día con calima');
+    });
+
+    it('selects the year of a clicked bar, in the list and in the year filter', async () => {
+      const page = await render(of(TWO_YEARS));
+
+      await clickBar(page, '2024');
+
+      expect(page.querySelectorAll('.episode-card').length).toBe(1);
+      expect(page.textContent).toContain('16–18 dic 2024');
+      expect(page.querySelector<HTMLSelectElement>('.filters select')!.value).toBe('2024');
+      expect(bar(page, '2024').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows every year again when the selected bar is clicked', async () => {
+      const page = await render(of(TWO_YEARS));
+
+      await clickBar(page, '2025');
+
+      expect(page.querySelectorAll('.episode-card').length).toBe(2);
+      expect(page.querySelector('.summary')?.textContent).toContain('2 episodios desde 2013');
+    });
+  });
+
   it('shows an error with a retry button instead of loading forever when the request fails', async () => {
     const page = await render(throwError(() => new Error('timeout')));
 

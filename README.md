@@ -239,6 +239,35 @@ erDiagram
 
 GitHub renders this diagram automatically wherever this file is viewed on github.com.
 
+## How this was built
+
+I built this with [Claude Code](https://claude.com/product/claude-code), Anthropic's
+coding agent, as an assistant: it wrote most of the code, and the decisions were mine.
+[`CLAUDE.md`](CLAUDE.md) is the brief it works from: the scope, the data sources and the
+rules. Plan before code, explain each choice and its alternatives, tests for every piece
+of logic, no new dependency without asking, one branch and one pull request per feature,
+CI green before merging.
+
+**On the frontend**, my own field, it did what it was asked, and much of what makes the
+site feel finished came from me asking for it:
+
+- On phones, its first fix was to let the desktop links wrap onto two lines. I asked for
+  a real mobile navigation instead, which became the bottom tab bar.
+- Its first pages showed "Cargando..." while loading but had no error state, so a failed
+  request left them loading forever. I caught it while testing; every page now has
+  loading, error and retry.
+- Marking episodes built on unvalidated EEA data as provisional was my call, and so was
+  rewriting the Metodología page, whose first version read like AI-written text.
+
+**On the backend, the data and the operations**, which I am learning with this project,
+it worked more like a teacher: it laid out the options and their trade-offs, I chose, and
+each choice is written down with its reasons in [`docs/decisions.md`](docs/decisions.md).
+I have not worked as a backend developer, so there are surely patterns an experienced
+one would do differently. I would like to hear about them.
+
+Throughout, I reviewed the pull requests, ran every production deploy and database
+migration myself, and kept a log of what it got wrong and how each mistake was caught.
+
 ## About
 
 I'm María Belén Gatti, a frontend developer (Vue, TypeScript) moving into full-stack and

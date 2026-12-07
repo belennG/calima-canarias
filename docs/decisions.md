@@ -916,10 +916,11 @@ pasted in WhatsApp or LinkedIn showed only the bare URL. Both are the first thin
 sees of the project, often before opening it.
 
 **Decision:**
-- Icon: a sun behind two bands of haze on a pale yellow square, the sky of a calima day.
-  It reads at 16px (a plain circle and two lines) and names the subject, Saharan dust,
-  rather than the site's name. Served as SVG, with a 32px `.ico` and a 180px PNG for the
-  iOS home screen.
+- Icon: a sun on the horizon, the pale sky of a calima day: Phosphor's `sun-horizon`
+  glyph (MIT licence) in its bold weight, brown, with the sun filled orange on a pale
+  yellow square. The bold weight because the regular one's lines are 1px wide at 16px and
+  blur in a browser tab. It names the subject, Saharan dust, rather than the site's
+  name. Served as SVG, with a 32px `.ico` and a 180px PNG for the iOS home screen.
 - Tab titles: "Página · Alisios" (`pageTitle()` in `page-title.ts`), so the page shows
   first when tabs are narrow; the home page is "Alisios · Calima en Canarias".
 - Open Graph and Twitter card tags in `index.html`, with a 1200×630 image. Link-preview
@@ -933,6 +934,8 @@ sees of the project, often before opening it.
 **Alternatives considered:**
 - A wind icon (the "alisios" are the trade winds): ties to the name, but wind is not
   what the site measures, and the version with dust particles lost its detail at 16px.
+- Our own drawing (a circle over two lines): simpler at 16px, but the Phosphor glyph,
+  with its rays, reads as a sun at once and comes from a maintained icon set.
 - Per-page previews (e.g. an episode's own map): needs server-side rendering or
   prerendering so bots see different tags per URL. Not worth it while the site is shared
   mostly by its home page.

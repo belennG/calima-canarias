@@ -37,8 +37,7 @@
     }
   </div>
 
-  <!-- Only the table itself waits on the API - the text above is static and doesn't
-       need to be held up by a ~5-8s query (see docs/decisions.md on why it's slow). -->
+  <!-- Only the table itself waits on the API - the text above is static. -->
   @if (metricsResource.error()) {
     <div class="load-error" role="alert">
       <p>No se pudo cargar la tabla.</p>
@@ -82,7 +81,8 @@
     <p class="note">
       El lead time de 72 h se calcula con menos datos que 24 h/48 h (una sola lectura de
       3 horas por día en vez de 8) — sus números son más ruidosos, no un error. Ver
-      <code>docs/decisions.md</code> para el detalle completo de cómo se calcula cada métrica.
+      <a href="https://github.com/belennG/calima-canarias/blob/main/docs/decisions.md" target="_blank" rel="noopener">docs/decisions.md</a>
+      para el detalle completo de cómo se calcula cada métrica.
     </p>
   }
   </div>

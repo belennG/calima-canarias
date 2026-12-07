@@ -4,7 +4,9 @@
   <div class="card">
   <p class="intro">
     Esta página describe cómo se calcula cada dato del sitio. Las decisiones técnicas y los
-    datos que las respaldan están en <code>docs/decisions.md</code>, en el repositorio.
+    datos que las respaldan están en
+    <a href="https://github.com/belennG/calima-canarias/blob/main/docs/decisions.md" target="_blank" rel="noopener">docs/decisions.md</a>,
+    en el repositorio.
   </p>
 
   <h2>Qué es un episodio</h2>
@@ -106,8 +108,9 @@
       EEA. El mapa de Inicio las marca como estaciones sin datos recientes.
     </li>
     <li>
-      En episodios extremos, los analizadores de PM10 pueden saturarse durante horas. Un
-      valor saturado se marca como sospechoso y no se muestra como una medición válida.
+      En episodios extremos, los analizadores de PM10 pueden saturarse durante horas. Los
+      valores que la EEA marca como no válidos se descartan, pero el sitio todavía no
+      detecta por su cuenta las lecturas saturadas.
     </li>
     <li>
       Este sitio es un proyecto personal y no emite avisos oficiales. Para avisos, consultar

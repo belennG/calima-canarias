@@ -80,10 +80,11 @@ hold_lock_for_seconds 2
 CAMS_LOCK_WAIT_SECONDS=10 run "$OPS_DIR/run-ingestion.sh" cams
 wait
 waited_seconds=$(awk -v start="$(docker_call_time 1)" -v end="$(docker_call_time 2)" 'BEGIN { print int(end - start) }')
-if [[ $status -eq 0 && $(docker_call_count) -eq 2 &&
+if [[ $status -eq 0 && $(docker_call_count) -eq 3 &&
       $(docker_call 1) == *"calima-ingest download-cams-latest" &&
-      $(docker_call 2) == *"calima-ingest cams-forecasts" && $waited_seconds -ge 1 ]]; then
-  pass "cams downloads without the lock, then waits for it before processing"
+      $(docker_call 2) == *"calima-ingest cams-forecasts" &&
+      $(docker_call 3) == *"calima-ingest compute-verification" && $waited_seconds -ge 1 ]]; then
+  pass "cams downloads without the lock, then waits for it before processing and verification"
 else
   fail "cams waiting for the lock (status=$status, waited=${waited_seconds}s, calls: $(cat "$DOCKER_CALLS_FILE"))"
 fi
@@ -96,6 +97,17 @@ if [[ $status -eq 1 && $(docker_call_count) -eq 1 && $output == *"cams: gave up"
   pass "cams fails, without processing, when the lock is never released"
 else
   fail "cams giving up (status=$status, output: $output)"
+fi
+
+reset_docker_calls
+hold_lock_for_seconds 1
+DETECT_LOCK_WAIT_SECONDS=10 run "$OPS_DIR/run-ingestion.sh" detect
+wait
+if [[ $status -eq 0 && $(docker_call_count) -eq 1 &&
+      $(docker_call 1) == *"run --rm api uv run calima-ingest detect-episodes" ]]; then
+  pass "detect waits for the lock, then runs detection"
+else
+  fail "detect with a held lock (status=$status, calls: $(cat "$DOCKER_CALLS_FILE"))"
 fi
 
 run "$OPS_DIR/run-ingestion.sh" something-else

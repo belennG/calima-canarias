@@ -1,0 +1,106 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { NEVER, Observable, of, throwError } from 'rxjs';
+import { EpisodeList } from './episode.model';
+import { EpisodesList } from './episodes-list';
+import { EpisodesService } from './episodes.service';
+
+const EPISODE_LIST: EpisodeList = {
+  episodes: [
+    {
+      id: 1,
+      start_date: '2025-09-08',
+      end_date: '2025-09-08',
+      peak_value: 440,
+      peak_station_code: 'ES1914A',
+      islands: ['tenerife'],
+      island_peaks: { tenerife: 440 },
+    },
+  ],
+};
+
+describe('EpisodesList', () => {
+  let responses: Observable<EpisodeList>[];
+  let fixture: ComponentFixture<EpisodesList>;
+
+  // Each call to getEpisodes() answers with the next response in the list.
+  function create(...queuedResponses: Observable<EpisodeList>[]): HTMLElement {
+    responses = queuedResponses;
+    TestBed.configureTestingModule({
+      imports: [EpisodesList],
+      providers: [
+        provideRouter([]),
+        { provide: EpisodesService, useValue: { getEpisodes: () => responses.shift()! } },
+      ],
+    });
+    fixture = TestBed.createComponent(EpisodesList);
+    return fixture.nativeElement;
+  }
+
+  async function render(...queuedResponses: Observable<EpisodeList>[]): Promise<HTMLElement> {
+    const page = create(...queuedResponses);
+    await fixture.whenStable();
+    return page;
+  }
+
+  it('says it is loading while the request is pending', () => {
+    // whenStable() would wait for the request, which never ends here.
+    const page = create(NEVER);
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('Cargando episodios...');
+  });
+
+  it('shows the episodes once they arrive', async () => {
+    const page = await render(of(EPISODE_LIST));
+
+    expect(page.querySelectorAll('.episode-card').length).toBe(1);
+    expect(page.textContent).toContain('8 sep 2025');
+  });
+
+  it('draws each card with the island map and names the island of the peak', async () => {
+    const page = await render(of(EPISODE_LIST));
+    const card = page.querySelector('.episode-card')!;
+
+    expect(card.querySelectorAll('app-island-map path').length).toBe(7);
+    expect(card.querySelector('app-island-map svg')?.getAttribute('aria-label')).toBe(
+      'Isla con calima: Tenerife 440 µg/m³.',
+    );
+    expect(card.textContent).toContain('Pico en Tenerife');
+  });
+
+  it('labels a provisional episode and explains the label', async () => {
+    const provisional: EpisodeList = {
+      episodes: [{ ...EPISODE_LIST.episodes[0], start_date: '2025-03-01', end_date: '2025-03-01', data_status: 'provisional' }],
+    };
+    const page = await render(of(provisional));
+
+    expect(page.querySelector('.episode-card .provisional-badge')?.textContent).toContain('Provisional');
+    expect(page.querySelector('.provisional-note')?.textContent).toContain('todavía no validó');
+  });
+
+  it('shows no provisional label or note for confirmed episodes', async () => {
+    const page = await render(of(EPISODE_LIST));
+
+    expect(page.querySelector('.provisional-badge')).toBeNull();
+    expect(page.querySelector('.provisional-note')).toBeNull();
+  });
+
+  it('shows an error with a retry button instead of loading forever when the request fails', async () => {
+    const page = await render(throwError(() => new Error('timeout')));
+
+    expect(page.textContent).not.toContain('Cargando episodios...');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('No se pudieron cargar los episodios.');
+    expect(page.querySelector('.load-error button')?.textContent).toContain('Volver a intentar');
+  });
+
+  it('loads again when retry is pressed', async () => {
+    const page = await render(throwError(() => new Error('timeout')), of(EPISODE_LIST));
+
+    page.querySelector<HTMLButtonElement>('.load-error button')!.click();
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(page.querySelectorAll('.episode-card').length).toBe(1);
+  });
+});

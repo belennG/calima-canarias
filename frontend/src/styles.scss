@@ -1,3 +1,5 @@
+@use 'styles/breakpoints' as *;
+
 /* You can add global styles to this file, and also import other style files */
 @import '@arcgis/core/assets/esri/themes/light/main.css';
 @import '@esri/calcite-components/main.css';
@@ -5,6 +7,9 @@
 
 :root {
   --color-primary: #0891b2;
+  // For text: --color-primary is 3.7:1 on white, under the 4.5:1 that small text needs.
+  --color-primary-text: #0e7490;
+  --color-primary-tint: #ecfeff;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
   --color-border: #e2e8f0;
@@ -37,4 +42,43 @@ h2 {
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   padding: 1.5rem;
+
+  @include phone {
+    padding: 1rem;
+  }
+}
+
+// A table wider than a phone screen scrolls sideways inside its card, instead of
+// making the whole page scroll sideways.
+.table-scroll {
+  overflow-x: auto;
+}
+
+// Shown when a request to our API fails or times out: what went wrong, and a way to try
+// again without reloading the whole page. Used by every page that loads data.
+.load-error {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: white;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+
+  p {
+    margin: 0 0 1rem;
+    font-weight: 600;
+    color: #b71c1c;
+  }
+
+  button {
+    min-height: 44px;
+    padding: 0 1.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--color-primary-text);
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+  }
 }

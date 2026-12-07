@@ -909,6 +909,168 @@ back ready-made files, one per station for the whole year, so the job still down
 reads all 49 every hour. Whether the EEA service can return only recent hours is untested;
 filtering before the database write is the part fully under our control.
 
+## 2026-12-04 — Mobile layout: legends move below the map, placed by CSS
+
+**The problem:** at 375px wide, the Now page's legend (added inside the map with
+`view.ui.add`) covered 466 of the map's 500px height and two thirds of its width, and cut
+off its own labels. The episode page
+put a 220px legend beside the map, leaving the map 139px wide. Both tables made every
+page scroll sideways, and the nav squeezed "Precisión del pronóstico" onto three lines.
+
+**Decision:**
+- The legend stays where the template puts it, next to the map container, and CSS
+  places it: over the map's corner on wide screens, below the map under 960px. On the
+  episode page a CSS grid does the same, with the time bar kept straight under the map
+  it controls.
+- Two breakpoints in `src/styles/_breakpoints.scss`: 640px (phones) for nav, padding,
+  tables and map height, and 960px (tablets in portrait too) for legends only. Below
+  960px a map is too narrow to give up 220-300px to a legend over or beside it.
+- Wide tables scroll sideways inside their card (`.table-scroll`) instead of moving the
+  whole page.
+- On phones, maps are `60svh` tall rather than 500px, so there is always page left
+  around the map to scroll with instead of panning the map.
+
+**Alternative considered:** keeping `view.ui.add` and moving the legend's DOM node in and
+out of the map view from TypeScript with a `matchMedia` listener. It works, but it puts
+layout in two places (TypeScript and SCSS) and needs a listener cleaned up on destroy;
+CSS alone does it.
+
+## 2026-12-07 — Phones navigate with a bottom tab bar; Historial shows cards
+
+**The problem:** the first mobile pass let the nav links wrap onto two lines. That fixed
+the overflow but left an 81px header that stays on screen while scrolling, no site name,
+and links 21-27px tall, well under the 44px a finger needs. Historial was a six-column
+table on a screen with room for two or three: station codes, island lists half a screen
+wide, and a page that scrolled sideways inside its card.
+
+**Decision:**
+- Under 640px the pages are a tab bar fixed to the bottom of the screen: four 56px-tall
+  tabs with an icon and a short label ("Precisión" for "Precisión del pronóstico"). The
+  header keeps only "Alisios". Wider screens keep the links in the header.
+- Historial is a grid of cards at every width (one column on phones, as many 18rem
+  columns as fit above that). Each card shows the dates in words, the duration, the peak
+  compared with the EU daily limit ("8,8× el límite diario de la UE"), a bar, and the
+  islands from west to east. 12 cards at a time, with a "Mostrar más" button.
+- The bar fills up to 10× the EU limit (500 µg/m³). Peaks run from 50 to almost
+  1,800 µg/m³ with a median near 100, so a scale up to the highest would leave most bars
+  as slivers. 10 of 239 episodes reach the cap; their exact value is printed beside it.
+- Every bar uses the Now map's colour for "50+ µg/m³", since every episode is above the
+  limit by definition. Grading episodes by severity (e.g. 2×, 4×) is a domain choice not
+  made yet.
+- The Historial link stays marked on an episode's page (`/episodio/:id`), which lives
+  outside `/historial`.
+
+**Alternatives considered:**
+- A hamburger menu: one line of header, but the pages are hidden behind a tap, and
+  hidden navigation tends to be used less. With only four pages, a tab bar shows them
+  all, within reach of the thumb.
+- Keeping the table on wide screens and cards only on phones: either two templates to
+  keep in step, or both rendered and one hidden with CSS. The cards read well at every
+  width, and the table had no sorting that would be lost.
+
+**Not done here:** the station still shows as its code, because the episodes API returns
+only the code, and some stations have no real name in the database (their name is a code
+too). That is a data fix.
+
+## 2026-12-07 — Pages that load data show an error and a retry, and give up after 20 s
+
+**Context:** Historial and Precisión read the API through `toSignal(...)` with an initial
+`null`, and showed "Cargando..." while the value was `null`. A request that failed or never
+finished kept it `null` for good: the page said "Cargando episodios..." until a reload.
+The episode page set up its legend and time bar only after its measurements loaded
+(~2 s on production), with no message meanwhile, and leaving it before then logged an
+`AbortError`.
+
+**Decision:**
+- Historial and Precisión load through `rxResource` (Angular's own resource API). It
+  tracks loading, error and value, and has `reload()`, so a failure shows "No se pudieron
+  cargar..." and a "Volver a intentar" button.
+- Requests to our API carry `timeout: 20_000` (HttpClient's own option): a request the
+  browser never completes turns into that error instead of loading forever.
+- The episode map says "Cargando mediciones..." until the data is in, and shows an error
+  with a retry if the layer fails to load (including an episode with no measurements).
+  The `AbortError` from leaving mid-load is expected and ignored.
+
+**Alternatives considered:**
+- `toSignal` with `catchError` mapping the failure to an error value: works, but needs a
+  hand-made state type and a way to re-subscribe for the retry, which `rxResource`
+  already has.
+- `httpResource`, which makes the request itself: it would move the URL out of the
+  services, which the Now page and the tests use as the one place that knows the API.
+
+## 2026-12-07 — Historial cards draw the islands, coloured by each island's own peak
+
+**Context:** Each Historial card showed the episode's overall peak, a bar and the list of
+affected islands as text. A small map of the archipelago says more at a glance: which
+islands had dust, and where it was worst. Colouring each island needs a value per island,
+and `/episodes` only returned the episode's overall peak.
+
+**Decision:**
+- **Outlines:** Eurostat GISCO's NUTS 2024 regions at 1:1 million. Each island is its own
+  NUTS-3 region (ES703-ES709), so nothing has to be matched by hand.
+  `frontend/scripts/build-island-outlines.sh` projects them to UTM 28N in PostGIS,
+  simplifies them to 300 m and writes one SVG path per island (~6 KB). The card draws
+  them as inline SVG, not as an ArcGIS map: twelve map views on one page would load the
+  SDK, a basemap and tiles twelve times.
+- **Colour:** the episode map's own scale (0 / 50 / 150 / 500 µg/m³), now shared through
+  `pm10-color-scale.ts`, so an island is the same colour on the card and on the episode
+  page. Islands without an episode are grey.
+- **Per-island peak stored at detection:** `episode_islands.peak_value` holds the highest
+  daily mean at any station on that island, within that island's dates. Detection
+  computes it with the same rule as the episode's peak (a day counts with at least 18
+  valid hours). `/episodes` returns it as `island_peaks`.
+- **Backfill in the migration:** the migration adds the column and fills it for the
+  existing episodes with one SQL statement using the same rule. Re-running detection on
+  production is not needed, and so episode IDs do not change.
+
+**Alternatives considered:**
+- **Compute the per-island peaks in the `/episodes` query:** the database planned a hash
+  join over every measurement, ~17 s. Rewritten with a `LATERAL` join it took ~0.2 s
+  warm, plus ~1.3 s of JIT compilation on a cold run, on every Historial load. The values
+  only change when detection runs, so storing them there costs nothing at read time.
+- **Fetch each episode's measurements from the card:** 12 requests of 50-180 KB on every
+  page of cards, ~2 s each on production.
+- **Colour every affected island with the episode's peak:** no extra data, but it loses
+  the information the map is for. In February 2020 Gran Canaria peaked at 1,795 µg/m³
+  and Lanzarote at 438.
+- **Draw the outlines by hand or take them from a generic SVG:** no known source or
+  licence, and shapes that drift from the real coastline.
+
+## 2026-12-07 — Site icon, tab titles and share preview
+
+**Context:** the browser tab said "Frontend" with Angular's logo, and a link to the site
+pasted in WhatsApp or LinkedIn showed only the bare URL. Both are the first thing someone
+sees of the project, often before opening it.
+
+**Decision:**
+- Icon: a sun on the horizon, the pale sky of a calima day: Phosphor's `sun-horizon`
+  glyph (MIT licence) in its bold weight, brown, with the sun filled orange on a pale
+  yellow square. The bold weight because the regular one's lines are 1px wide at 16px and
+  blur in a browser tab. It names the subject, Saharan dust, rather than the site's
+  name. Served as SVG, with a 32px `.ico` and a 180px PNG for the iOS home screen.
+- Tab titles: "Página · Alisios" (`pageTitle()` in `page-title.ts`), so the page shows
+  first when tabs are narrow; the home page is "Alisios · Calima en Canarias".
+- Open Graph and Twitter card tags in `index.html`, with a 1200×630 image. Link-preview
+  bots don't run JavaScript, so the tags are static and every page shares the same
+  preview. The image shows only facts that won't go stale: what the site does, that the
+  data starts in 2013, and the highest daily mean on record (February 2020).
+- The images are rendered from HTML/SVG sources in `frontend/brand` by `render.sh`,
+  using the installed Chrome in headless mode and macOS `sips`: no image library added
+  to the project, and the sources stay editable.
+
+**Alternatives considered:**
+- A wind icon (the "alisios" are the trade winds): ties to the name, but wind is not
+  what the site measures, and the version with dust particles lost its detail at 16px.
+- Our own drawing (a circle over two lines): simpler at 16px, but the Phosphor glyph,
+  with its rays, reads as a sun at once and comes from a maintained icon set.
+- Per-page previews (e.g. an episode's own map): needs server-side rendering or
+  prerendering so bots see different tags per URL. Not worth it while the site is shared
+  mostly by its home page.
+
+**Not done here:** `og:url` and `og:image` point at the Netlify address; they change if
+the site moves to its own domain. GitHub's repository preview is set by hand
+(Settings → Social preview) with the same image.
+
 ## 2026-12-04 — Error reporting with Sentry: errors only, without visitor IPs
 
 **Before:** an error in the API or a cron ingestion job left a trace only in the container
@@ -976,3 +1138,72 @@ allows sending events to this project, not reading them.
   raises an alert (today only a job that runs and fails does).
 - Source maps for the frontend: the production build is minified, so its stack traces
   show one-letter names until source maps are uploaded at build time.
+
+## 2026-12-07 — Episodes built on unverified EEA data are saved as provisional
+
+**Context:** Detection reads every measurement, including the EEA's `up_to_date` readings,
+which are not validated yet and are replaced by the verified dataset about a year later.
+`save_episodes` saved every episode as `confirmed` anyway, so recent episodes looked as
+final as 2015's. Metodología also said `up_to_date` was used only for the home page.
+
+**Decision:**
+- An episode is `provisional` when any of its island-days (an island, within that
+  island's own dates in the episode) has an `up_to_date` reading; otherwise `confirmed`.
+  Detection works this out per episode (`_data_status`), so `save_episodes` no longer takes
+  one status for the whole set.
+- Re-running detection after the verified data is loaded turns them into `confirmed`.
+- `/episodes` returns `data_status`. Historial labels provisional cards and, when the
+  filters show one, explains the label above the grid. The default year stays 2025.
+
+**Alternatives considered:**
+- **Leave `up_to_date` out of detection:** simpler, and the old Metodología text would
+  have stayed true, but Historial would miss this year's episodes until the verified data
+  arrives, about a year later.
+- **Provisional per day, not per episode:** more exact, but a card can only say one thing,
+  and one unverified day is enough for the episode to change.
+
+
+## 2026-12-07 — Detection runs daily and keeps each episode's id
+
+**Context:** Detection only ran by hand, so production had no 2026 episodes. It also
+deleted and re-inserted every episode on each run, so every id changed, and with it
+every `/episodio/<id>` link. Run daily, that would break shared links every morning.
+
+**Decision:**
+- `save_episodes` matches each detected episode to an existing row by its dates and its
+  set of islands. A match keeps its row and id; its peaks, status and per-island rows
+  are updated. Rows that match nothing are deleted; episodes that match nothing get new
+  rows. On the local data, a second run keeps all 257 ids.
+- `ops/run-ingestion.sh detect`, from cron at 05:30 UTC. It waits for the shared lock,
+  like CAMS, so it never runs beside another memory-heavy step on the 1 GB droplet.
+- Metodología no longer says detection is compared against the MITECO/CSIC reports in
+  general: only February 2020 has been checked, by hand. A year-by-year comparison
+  (enter the "Africanos × Canarias" ranges from the reports, then count how many our
+  detection finds) is planned for v2.
+
+**Alternatives considered:**
+- **Use the start date as the URL instead of the id:** stable while the dates hold, but
+  two episodes can start the same day on distant islands, and it changes every route.
+- **Match on the start date alone:** keeps an id when an episode grows by a day, but can
+  pair an episode with a different one that happens to start the same day.
+
+## 2026-12-07 — Verification metrics are stored once a day, not computed by the API
+
+**Context:** The API computed each set of verification metrics on its first request
+after starting, from every measurement and CAMS forecast (~5.4M + ~4M rows), and kept
+it in memory: ~9 s locally, ~20 s on the droplet. The first visitor after every deploy
+or restart waited that long, at the edge of the 20 s request timeout, and the numbers
+never changed after the daily CAMS run until the next restart.
+
+**Decision:** A `verification_results` table holds each set as JSON. The CAMS cron job
+recomputes all of them (`calima-ingest compute-verification`) right after loading the
+day's forecasts, still holding the ingestion lock. The API only reads the table (~4 ms).
+If a set is missing, the API computes and stores it once, so a fresh database works
+before the first cron run.
+
+**Alternatives considered:**
+- **Compute at startup instead of on the first request:** the first visitor no longer
+  waits, but the numbers still go stale between restarts, and a 1 GB droplet would do
+  the heavy work during every deploy.
+- **Faster SQL (precomputed daily means):** cuts the time, but still recomputes the
+  same numbers on every start, when they only change once a day.

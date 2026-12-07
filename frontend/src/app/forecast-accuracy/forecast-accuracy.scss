@@ -1,3 +1,5 @@
+@use '../../styles/breakpoints' as *;
+
 // One max-width for the whole page - text and table - so the table doesn't stretch to
 // the full viewport while the text above it stays narrow (looked like the text was
 // stuck in a left column once the table was full-width on a wide screen).
@@ -20,6 +22,18 @@
 
   dd {
     margin: 0;
+  }
+
+  // Phones: each term above its definition. Side by side, the longest term
+  // ("Comparaciones (estación/día)") took half the width and squeezed every definition.
+  @include phone {
+    dl {
+      grid-template-columns: 1fr;
+    }
+
+    dd {
+      margin-bottom: 0.5rem;
+    }
   }
 }
 

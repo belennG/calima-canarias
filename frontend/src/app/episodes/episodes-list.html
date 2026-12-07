@@ -1,14 +1,19 @@
 <div class="page">
-@if (episodeList() === null) {
+@if (episodesResource.error()) {
+  <div class="load-error" role="alert">
+    <p>No se pudieron cargar los episodios.</p>
+    <button type="button" (click)="episodesResource.reload()">Volver a intentar</button>
+  </div>
+} @else if (episodeList() === null) {
   <p>Cargando episodios...</p>
 } @else {
-  <h1>Episodios ({{ filteredEpisodes().length }} de {{ episodeList()!.episodes.length }})</h1>
+  <h1>Episodios de calima</h1>
+  <p class="summary">{{ summary() }}</p>
 
-  <div class="card">
   <div class="filters">
     <label>
       Año
-      <select (change)="selectedYear.set($any($event.target).value || null)">
+      <select (change)="selectYear($any($event.target).value)">
         <option value="" [selected]="selectedYear() === null">Todos</option>
         @for (year of availableYears(); track year) {
           <option [value]="year" [selected]="selectedYear() === year">{{ year }}</option>
@@ -18,7 +23,7 @@
 
     <label>
       Isla
-      <select (change)="selectedIsland.set($any($event.target).value || null)">
+      <select (change)="selectIsland($any($event.target).value)">
         <option value="">Todas</option>
         @for (island of availableIslands(); track island) {
           <option [value]="island">{{ formatIsland(island) }}</option>
@@ -27,30 +32,65 @@
     </label>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Inicio</th>
-        <th>Fin</th>
-        <th>Islas</th>
-        <th>Pico (µg/m³)</th>
-        <th>Estación del pico</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (episode of filteredEpisodes(); track episode.id) {
-        <tr>
-          <td>{{ episode.start_date }}</td>
-          <td>{{ episode.end_date }}</td>
-          <td>{{ formatIslands(episode.islands) }}</td>
-          <td>{{ episode.peak_value | number: '1.0-1' }}</td>
-          <td>{{ episode.peak_station_code }}</td>
-          <td><a class="map-link" [routerLink]="['/episodio', episode.id]">Ver mapa</a></td>
-        </tr>
+  <div class="legend" aria-hidden="true">
+    <span class="legend-title">Color de cada isla: su pico de PM10</span>
+    <span class="legend-ramp" [style.background]="legendGradient"></span>
+    <span class="legend-labels">
+      @for (stop of legendStops; track stop.value) {
+        <span>{{ stop.value === 500 ? '500+' : stop.value }}{{ stop.value === 50 ? ' límite UE' : '' }}</span>
       }
-    </tbody>
-  </table>
+    </span>
   </div>
+
+  @if (hasProvisional()) {
+    <p class="provisional-note">
+      Los episodios marcados como <strong>provisionales</strong> usan mediciones que la EEA
+      todavía no validó. Pueden cambiar cuando se publiquen los datos verificados, en general
+      al año siguiente. <a routerLink="/metodologia">Más en Metodología</a>
+    </p>
+  }
+
+  @if (cards().length === 0) {
+    <p class="empty">No hay episodios con estos filtros.</p>
+  }
+
+  <ul class="episode-grid">
+    @for (card of cards(); track card.id) {
+      <li>
+        <a class="episode-card" [routerLink]="['/episodio', card.id]">
+          <span class="card-top">
+            <span class="dates">{{ card.dates }}</span>
+            <span class="card-meta">
+              @if (card.provisional) {
+                <span class="provisional-badge">Provisional</span>
+              }
+              <span class="duration">{{ card.duration }}</span>
+            </span>
+          </span>
+          <app-island-map class="island-map" [islands]="card.islands" [islandPeaks]="card.islandPeaks" />
+          <span class="peak-line">
+            <span class="peak">{{ card.peak }}<span class="unit"> µg/m³</span></span>
+            <span class="times-limit">{{ card.timesEuLimit }}</span>
+          </span>
+          @if (card.peakIsland) {
+            <span class="peak-island">Pico en {{ card.peakIsland }}</span>
+          }
+          <span class="see-map">Ver en el mapa →</span>
+        </a>
+      </li>
+    }
+  </ul>
+
+  @if (remainingCount() > 0) {
+    <button type="button" class="show-more" (click)="showMore()">
+      Mostrar {{ nextBatchSize() }} más (quedan {{ remainingCount() }})
+    </button>
+  }
+
+  <p class="source-note">
+    Contornos de las islas: © EuroGeographics para los límites administrativos. Fuente:
+    <a href="https://ec.europa.eu/eurostat/web/gisco" target="_blank" rel="noopener">Eurostat GISCO</a>
+    (NUTS 2024), simplificados para este mapa.
+  </p>
 }
 </div>

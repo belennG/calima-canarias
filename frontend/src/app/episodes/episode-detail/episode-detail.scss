@@ -1,24 +1,93 @@
+@use '../../../styles/breakpoints' as *;
+
 :host {
   display: block;
+  padding: 0 1rem 1rem;
 }
 
-.map-row {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
+// Wide screens: map with the legend to its right, the time bar under both.
+// Narrow screens (phones, tablets in portrait): one column, with the time bar straight
+// under the map it controls and the legend after it, so the map keeps the full width.
+.map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px; // minmax(0, ...) lets the map shrink below its content's width
+  grid-template-areas:
+    'map legend'
+    'time-bar time-bar';
+  gap: 0.5rem 1rem;
+  align-items: start;
+
+  @include narrow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'map'
+      'time-bar'
+      'legend';
+  }
+}
+
+.map-area {
+  grid-area: map;
+  position: relative; // anchors the loading and error message over the map
 }
 
 .map {
-  flex: 1;
-  height: 500px; // mismo approach que en Map, ver su comentario
-}
+  // MapView fills its container, so the container needs an explicit height.
+  height: 500px;
 
-arcgis-legend {
-  width: 220px;
-  flex-shrink: 0;
+  @include phone {
+    // Shorter than the screen, so a finger can still reach the page around the map to
+    // scroll past it instead of panning it.
+    height: 60svh;
+  }
 }
 
 arcgis-time-bar {
+  grid-area: time-bar;
   display: block;
-  margin-top: 0.5rem;
+}
+
+arcgis-legend {
+  grid-area: legend;
+  width: auto; // the component's own default is a fixed 300px
+}
+
+.map-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  pointer-events: none; // never blocks zoom or drag once the map responds
+
+  &--error {
+    color: #b71c1c;
+    font-weight: bold;
+    background: rgba(255, 255, 255, 0.85);
+    pointer-events: auto; // the retry button has to be clickable
+
+    p {
+      margin: 0;
+    }
+  }
+
+  button {
+    min-height: 44px;
+    padding: 0 1.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--color-primary-text);
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+  }
 }

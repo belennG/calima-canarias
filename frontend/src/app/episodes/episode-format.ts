@@ -1,0 +1,91 @@
+// Plain-language formatting for an episode card. Pure functions on the API's values, so
+// each rule is tested on its own (episode-format.spec.ts).
+
+/** EU daily limit for PM10, the reference every episode is compared with (µg/m³). */
+export const EU_DAILY_LIMIT = 50;
+
+// West to east, the order the islands sit on a map, so lists read the same everywhere.
+export const ISLANDS_WEST_TO_EAST = [
+  'el_hierro',
+  'la_palma',
+  'la_gomera',
+  'tenerife',
+  'gran_canaria',
+  'fuerteventura',
+  'lanzarote',
+];
+
+export const ISLAND_NAMES: Record<string, string> = {
+  el_hierro: 'El Hierro',
+  la_palma: 'La Palma',
+  la_gomera: 'La Gomera',
+  tenerife: 'Tenerife',
+  gran_canaria: 'Gran Canaria',
+  fuerteventura: 'Fuerteventura',
+  lanzarote: 'Lanzarote',
+};
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Dates come as 'YYYY-MM-DD' and are read as text, never through Date, so the visitor's
+// time zone can never move a day.
+function dateParts(isoDate: string): { day: number; month: string; year: string } {
+  return {
+    day: Number(isoDate.slice(8, 10)),
+    month: MONTHS[Number(isoDate.slice(5, 7)) - 1],
+    year: isoDate.slice(0, 4),
+  };
+}
+
+/** "8 sep 2025", "8–9 dic 2025", "28 jun – 1 jul 2025", "30 dic 2024 – 2 ene 2025". */
+export function formatDateRange(startDate: string, endDate: string): string {
+  const start = dateParts(startDate);
+  const end = dateParts(endDate);
+  if (startDate === endDate) {
+    return `${start.day} ${start.month} ${start.year}`;
+  }
+  if (start.year !== end.year) {
+    return `${start.day} ${start.month} ${start.year} – ${end.day} ${end.month} ${end.year}`;
+  }
+  if (start.month !== end.month) {
+    return `${start.day} ${start.month} – ${end.day} ${end.month} ${end.year}`;
+  }
+  return `${start.day}–${end.day} ${end.month} ${end.year}`;
+}
+
+/** Days the episode lasted, counting both the first and the last day. */
+export function durationInDays(startDate: string, endDate: string): number {
+  const millisecondsPerDay = 86_400_000;
+  return Math.round((Date.parse(endDate) - Date.parse(startDate)) / millisecondsPerDay) + 1;
+}
+
+export function formatDuration(startDate: string, endDate: string): string {
+  const days = durationInDays(startDate, endDate);
+  return days === 1 ? '1 día' : `${days} días`;
+}
+
+/** Spanish number format: a decimal comma, at most one decimal. */
+export function formatNumber(value: number): string {
+  return value.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+}
+
+/** "8,8× el límite diario de la UE", rounded to one decimal. */
+export function formatTimesEuLimit(peakValue: number): string {
+  const times = Math.round((peakValue / EU_DAILY_LIMIT) * 10) / 10;
+  return `${formatNumber(times)}× el límite diario de la UE`;
+}
+
+/** "Las 7 islas", or the islands from west to east, joined with a middle dot. */
+export function formatIslands(islands: string[]): string {
+  const known = ISLANDS_WEST_TO_EAST.filter((island) => islands.includes(island));
+  if (known.length === ISLANDS_WEST_TO_EAST.length) {
+    return 'Las 7 islas';
+  }
+  return known.map((island) => ISLAND_NAMES[island]).join(' · ');
+}
+
+/** "Gran Canaria": the island with the highest peak, or null when no peaks are known. */
+export function formatPeakIsland(islandPeaks: Readonly<Record<string, number>>): string | null {
+  const ranked = Object.entries(islandPeaks).sort(([, a], [, b]) => b - a);
+  return ranked.length === 0 ? null : (ISLAND_NAMES[ranked[0][0]] ?? null);
+}

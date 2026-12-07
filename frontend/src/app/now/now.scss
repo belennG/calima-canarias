@@ -1,3 +1,5 @@
+@use '../../styles/breakpoints' as *;
+
 :host {
   display: block;
 }
@@ -23,32 +25,53 @@
       margin-top: 0.8rem;
     }
   }
+
+  @include phone {
+    padding: 1.5rem 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
 }
 
 .map-wrapper {
-  position: relative; // ancla el overlay de "Cargando mapa..." sobre el mapa
+  position: relative; // anchors the loading overlay and, on wide screens, the legend
   margin: 0 1.5rem 1.5rem;
   border: 1px solid var(--color-border);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   overflow: hidden;
+  background: white;
+
+  @include phone {
+    margin: 0 1rem 1rem;
+  }
 }
 
 .map {
   width: 100%;
-  height: 500px; // mismo approach que en Map, ver su comentario
-  background: #e8e8e8; // visible mientras el mapa real todavía no pintó nada
+  // MapView fills its container, so the container needs an explicit height.
+  height: 500px;
+  background: #e8e8e8; // visible until the map draws its first tiles
+  // Keeps the map's own layers (tiles, widgets) in their own stacking context, so the
+  // legend and the loading overlay below always draw on top of them.
+  isolation: isolate;
+
+  @include phone {
+    // Shorter than the screen, so a finger can still reach the page around the map to
+    // scroll past it instead of panning it.
+    height: 60svh;
+  }
 }
 
 .map-status {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-muted);
   font-size: 0.95rem;
-  pointer-events: none; // no bloquea el zoom/drag una vez que el mapa ya respondió a clicks
+  pointer-events: none; // never blocks zoom or drag once the map responds
 
   &--error {
     color: #b71c1c;
@@ -56,11 +79,27 @@
   }
 }
 
-// Placed inside the map view itself (view.ui.add in now.ts), not beside it - needs its
-// own background since the view's UI corners are transparent by default.
+// Wide screens: a card over the map's bottom-right corner, above the Esri attribution
+// bar. Narrow screens (phones, tablets in portrait): a section below the map, inside
+// the same card, so the map stays fully visible.
 arcgis-legend {
+  position: absolute;
+  right: 15px;
+  bottom: 30px;
+  z-index: 1;
+  // The component's own width (300px): narrower, the longest labels get cut off.
+  max-height: calc(100% - 45px);
+  overflow-y: auto;
   background: white;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  max-width: 220px;
+
+  @include narrow {
+    position: static;
+    width: auto; // full width of the card instead of the component's fixed 300px
+    max-height: none;
+    border: none;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+  }
 }

@@ -53,9 +53,11 @@ continent-scale study can start to.
 |---|---|---|
 | [EEA Air Quality Download Service](https://eeadmz1-downloads-api-appservice.azurewebsites.net/swagger/index.html) | Hourly PM10 per station, 2013–now | CC BY 4.0 — "Air quality data: European Environment Agency (EEA), CC BY 4.0", with a link to the download service |
 | [MITECO station layer](https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=estaciones.zip) | Station coordinates (49 of 56 stations) | Spanish Law 37/2007 — "Origen de los datos: Ministerio para la Transición Ecológica y el Reto Demográfico (MITECO)", with the date of the last update |
+| [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics) | Island outlines on the Historial cards (NUTS 2024, 1:1M, simplified to 300 m) | "© EuroGeographics for the administrative boundaries", with the source acknowledged and the changes stated |
 | [Copernicus Atmosphere Monitoring Service (CAMS)](https://atmosphere.copernicus.eu/) | Global atmospheric composition forecasts (PM10, dust AOD), 2015–now | CC BY — "Contains modified Copernicus Atmosphere Monitoring Service information [year]. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains." |
 | Gobierno de Canarias air quality network | Real-time data and health index for the "Now" page | Gobierno de Canarias |
 | [ArcGIS Maps SDK for JavaScript](https://developers.arcgis.com/) | Map rendering (basemap + station layer) | Powered by Esri |
+| [Phosphor Icons](https://phosphoricons.com/) | The site icon (`sun-horizon`, bold) | MIT licence, © 2023 Phosphor Icons |
 | MITECO/CSIC "Episodios naturales de partículas" annual reports | `official_episodes`, to validate our own detection against the published record | Ministerio para la Transición Ecológica |
 
 See [`docs/data-sources.md`](docs/data-sources.md) for the full access notes, gotchas and

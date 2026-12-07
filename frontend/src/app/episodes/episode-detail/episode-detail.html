@@ -1,15 +1,24 @@
 <h1>Episodio #{{ episodeId }}</h1>
 
-<div class="map-row">
-  <div #mapContainer class="map"></div>
+<div class="map-layout">
+  <div class="map-area">
+    <div #mapContainer class="map"></div>
+    @if (mapLoading()) {
+      <div class="map-status">Cargando mediciones...</div>
+    } @else if (mapLoadError()) {
+      <div class="map-status map-status--error" role="alert">
+        <p>No se pudieron cargar las mediciones de este episodio.</p>
+        <button type="button" (click)="retry()">Volver a intentar</button>
+      </div>
+    }
+  </div>
+  <arcgis-time-bar
+    #timeBar
+    mode="instant"
+    show-play
+    show-next
+    show-previous
+    show-time-extent
+  ></arcgis-time-bar>
   <arcgis-legend #legend></arcgis-legend>
 </div>
-
-<arcgis-time-bar
-  #timeBar
-  mode="instant"
-  show-play
-  show-next
-  show-previous
-  show-time-extent
-></arcgis-time-bar>

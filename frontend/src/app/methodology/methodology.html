@@ -3,125 +3,115 @@
 
   <div class="card">
   <p class="intro">
-    Esta página explica cómo se calcula cada número que mostramos, para que se pueda
-    auditar, no solo confiar en él. El detalle técnico completo (con los datos reales que
-    se usaron para cada decisión) está en <code>docs/decisions.md</code>, en el repositorio.
+    Esta página describe cómo se calcula cada dato del sitio. Las decisiones técnicas y los
+    datos que las respaldan están en <code>docs/decisions.md</code>, en el repositorio.
   </p>
 
-  <h2>Qué es un "episodio" de calima</h2>
+  <h2>Qué es un episodio</h2>
   <p>
-    PM10 son partículas menores a 10 µm, medidas en superficie por estaciones terrestres —
-    no es lo mismo que el AOD (profundidad óptica de aerosoles) que miden los satélites,
-    que describe toda la columna de aire, no solo el nivel del suelo.
+    El sitio usa PM10: partículas de menos de 10 µm medidas por estaciones en superficie.
+    El AOD (profundidad óptica de aerosoles) de los satélites es otra medida, que describe
+    toda la columna de aire.
   </p>
   <p>
-    <strong>Definición v1</strong>: un día es parte de un episodio cuando la media diaria de
-    PM10 supera <strong>50 µg/m³</strong> (el límite diario de la UE) en <strong>N o más
-    estaciones de la misma isla</strong>, donde N es la mitad de las estaciones de esa isla,
-    redondeado hacia arriba, nunca menos de 1. Está versionada
-    (<code>episodes.definition_version</code>) — si la regla cambia más adelante, no reescribe
-    el historial en silencio.
+    Un día forma parte de un episodio cuando la media diaria de PM10 supera los
+    <strong>50 µg/m³</strong> (límite diario de la UE) en <strong>la mitad o más de las
+    estaciones de una isla</strong>, con un mínimo de una. Los días seguidos, en la misma
+    isla o en islas vecinas, se agrupan en un solo episodio. La regla tiene número de
+    versión (<code>episodes.definition_version</code>), de modo que un cambio futuro no
+    altera el historial sin dejar rastro.
   </p>
   <p>
-    <strong>Limitación conocida</strong>: El Hierro y La Gomera tienen muy pocas estaciones
-    (1 y 2 respectivamente), así que ahí N = 1 — un único pico local alcanza para "calificar".
-    De los 239 episodios detectados, 34 tocan solo La Gomera, y todos son marginales (pico
-    50-103 µg/m³, contra 50-1795 µg/m³ en el resto). v1 todavía no distingue polvo sahariano
-    real de contaminación local — una mejora planeada es usar la fracción de polvo que ya
-    calcula CAMS para separarlos.
+    <strong>Limitaciones de la definición.</strong> El Hierro tiene una estación y La Gomera
+    dos: en esas islas basta un pico en una sola estación. Esto explica varios episodios
+    pequeños que solo afectan a La Gomera. La regla tampoco distingue el polvo sahariano de
+    la contaminación local; la fracción de polvo que calcula CAMS podría servir para
+    separarlos.
   </p>
   <p>
-    <strong>Contrastado contra una fuente oficial</strong>: comparamos nuestra detección
-    contra los reportes anuales "Episodios naturales de partículas" de MITECO/CSIC. El
-    episodio de febrero de 2020 está confirmado en el reporte oficial de ese año, que dice
-    textualmente:
-  </p>
-  <blockquote>
-    "En febrero el episodio más destacado fue el de los días 22-24, que afectó a Canarias,
-    con fuertes vientos de componente este que dieron lugar a una intensa irrupción de
-    polvo sahariano."
-  </blockquote>
-  <p>
-    El reporte oficial no desglosa por isla — solo puede confirmar "hubo un episodio en
-    Canarias ese mes", no cuál isla específica, así que no reemplaza nuestra propia
-    detección por estación.
+    <strong>Contraste con el registro oficial.</strong> MITECO y el CSIC publican cada año el
+    informe "Episodios naturales de partículas", con los días de polvo africano por región.
+    Por ahora solo se comprobó a mano el episodio de febrero de 2020, que figura en el
+    informe de ese año: según el informe, "el episodio más destacado fue el de los días
+    22-24". El informe trata Canarias como una sola región, así que confirma que hubo un
+    episodio en el archipiélago, pero no en qué isla. La comparación año por año está
+    pendiente.
   </p>
 
   <h2>Cómo se verifica el pronóstico de CAMS</h2>
   <p>
-    La comparación es a nivel de <strong>media diaria</strong>, no por hora: una celda de
-    grilla de 44 km nunca intentó predecir una hora exacta en un punto exacto, así que
-    comparar hora por hora le exigiría algo que el modelo nunca prometió resolver.
+    La comparación se hace con <strong>medias diarias</strong>. Una celda de 44 km no
+    pretende acertar una hora concreta en un punto concreto, así que comparar hora a hora
+    le pediría algo que el modelo no ofrece.
   </p>
   <p>
-    Un "lead time de 24/48/72h" no es un solo valor — son los 8 puntos de pronóstico de 3
-    horas que cubren ese día completo, promediados en un solo valor diario (igual que el
-    lado de la estación, que se promedia de 24 lecturas horarias). El bucket de 72h es una
-    excepción: solo tiene 1 de esos 8 puntos, porque CAMS se descarga hasta un lead de 72h
-    nada más — sus números son más ruidosos por construcción, no es un error.
+    Cada plazo de pronóstico (24, 48 y 72 h) reúne los 8 valores de 3 horas que cubren ese
+    día y los promedia, igual que las 24 lecturas horarias de la estación. El plazo de 72 h
+    es la excepción: tiene un solo valor de los 8, porque CAMS se descarga hasta 72 h. Sus
+    resultados son, por eso, más irregulares.
   </p>
   <p>
-    POD y FAR usan el mismo umbral de 50 µg/m³ que la definición de episodio — una sola
-    definición de "día de polvo" en todo el proyecto, no dos distintas.
+    POD (probabilidad de detección) y FAR (tasa de falsas alarmas) usan el mismo umbral de
+    50 µg/m³ que la definición de episodio. Todo el proyecto usa una única definición de
+    "día de polvo".
   </p>
   <p>
-    <strong>Grilla CAMS: celda más cercana, no interpolación bilineal.</strong> Lo probamos
-    con datos reales (El Hierro, episodio de febrero 2020): en días de calma ambos métodos
-    coinciden casi exactamente, pero en los días pico la interpolación bilineal da
-    sistemáticamente <strong>12-16% menos</strong> que la celda más cercana (ej. 25 de
-    febrero: celda más cercana 182.2 µg/m³, bilineal 152.3 µg/m³). La bilineal mezcla hasta
-    3 celdas vecinas por distancia, y para una isla chica cerca del borde de su celda, una
-    de esas vecinas suele ser mar abierto con menos polvo — diluye el pico real con algo que
-    no tiene que ver con lo que pasa sobre la isla.
+    <strong>Celda más cercana, no interpolación bilineal.</strong> Se compararon los dos
+    métodos con datos reales de El Hierro en febrero de 2020. En días tranquilos dan casi
+    lo mismo. En los días de pico, la bilineal da entre un <strong>12 y un 16 % menos</strong>
+    (el 25 de febrero, 182,2 µg/m³ con la celda más cercana y 152,3 µg/m³ con la bilineal).
+    La bilineal promedia celdas vecinas según la distancia, y en una isla pequeña cerca del
+    borde de su celda una de esas vecinas suele ser mar abierto, con menos polvo.
   </p>
 
   <h2>Los dos datasets de la EEA</h2>
   <p>
-    <strong>Verified</strong>: el histórico validado oficialmente — con casi un año de
-    atraso en publicarse. Es la base para el catálogo histórico y la verificación del
-    pronóstico. <strong>Up to date</strong>: datos casi en tiempo real, sin validar todavía
-    — se usa solo para la página "Now", para no mostrar un dato de hace meses como si fuera
-    de hoy. Un dato <code>up_to_date</code> nunca puede pisar a uno <code>verified</code>
-    ya cargado, solo al revés.
-  </p>
-
-  <h2>Qué período cubre cada cosa</h2>
-  <p>
-    Las estaciones tienen datos desde <strong>2013</strong>, porque ahí empieza el dataset
-    verificado de la EEA para Canarias — no es un corte arbitrario. La verificación del
-    pronóstico de CAMS cubre desde <strong>2015</strong> en adelante (la descarga del
-    histórico completo hacia atrás está en curso).
+    <strong>Verified</strong> son las mediciones que la EEA ya validó. Se publican con casi
+    un año de atraso. <strong>Up to date</strong> son las mediciones recientes, que todavía
+    no pasaron esa validación.
   </p>
   <p>
-    13 años alcanzan para describir la evolución reciente de la calima — cuántos episodios
-    por año, qué tan intensos, si el pronóstico mejora — pero no alcanzan, por sí solos,
-    para atribuir una tendencia al cambio climático: los estudios climáticos normalmente
-    necesitan 30+ años para separar una señal climática de la variabilidad natural
-    año a año. Para esa pregunta más grande, este proyecto remite a estudios publicados en
-    vez de sacar su propia conclusión de una ventana de 13 años.
+    El mapa de Inicio usa las recientes. El historial usa las dos: los episodios que
+    dependen de datos sin validar aparecen como <strong>provisionales</strong>, porque pueden
+    cambiar cuando lleguen los datos verificados. La detección se ejecuta cada día, y un
+    episodio pasa a confirmado cuando todos sus datos están verificados. Un dato
+    <code>up_to_date</code> nunca reemplaza a uno <code>verified</code>; al revés, sí.
   </p>
 
-  <h2>Limitaciones honestas</h2>
+  <h2>Qué período cubre cada dato</h2>
+  <p>
+    Las estaciones tienen datos desde <strong>2013</strong>, el año en que empieza el dataset
+    verificado de la EEA para Canarias. La verificación del pronóstico de CAMS cubre desde
+    <strong>2015</strong>.
+  </p>
+  <p>
+    Trece años permiten describir la evolución reciente de la calima: cuántos episodios hay
+    por año, qué intensidad tienen y si el pronóstico mejora. No alcanzan para atribuir una
+    tendencia al cambio climático, porque los estudios climáticos suelen necesitar 30 años o
+    más para separar esa señal de la variabilidad natural. Para esa pregunta, el proyecto
+    remite a estudios publicados.
+  </p>
+
+  <h2>Limitaciones</h2>
   <ul>
     <li>
-      La grilla de CAMS (0.4°, ~44 km) es gruesa para islas chicas — una sola celda puede
-      cubrir una isla entera más mar, y la orografía del Teide no se resuelve.
+      La grilla de CAMS (0,4°, unos 44 km) es gruesa para islas pequeñas: una celda puede
+      cubrir una isla entera y parte del mar, y no representa el relieve del Teide.
     </li>
     <li>
-      El dataset <code>verified</code> de la EEA tiene casi un año de atraso en publicarse.
+      El dataset <code>verified</code> de la EEA se publica con casi un año de atraso.
     </li>
     <li>
-      8 de las 56 estaciones nunca aparecen en el feed <code>up_to_date</code> de la EEA —
-      se marcan en el mapa "Now", no se ocultan ni se muestran como si tuvieran datos
-      recientes.
+      8 de las 56 estaciones no aparecen nunca en los datos <code>up_to_date</code> de la
+      EEA. El mapa de Inicio las marca como estaciones sin datos recientes.
     </li>
     <li>
-      Durante episodios extremos, los analizadores de PM10 pueden saturar por horas — un
-      valor saturado se trata como sospechoso, no como un número real.
+      En episodios extremos, los analizadores de PM10 pueden saturarse durante horas. Un
+      valor saturado se marca como sospechoso y no se muestra como una medición válida.
     </li>
     <li>
-      Este es un proyecto individual, no una alerta oficial. Para avisos reales, consultar
-      siempre AEMET o el Gobierno de Canarias.
+      Este sitio es un proyecto personal y no emite avisos oficiales. Para avisos, consultar
+      AEMET o el Gobierno de Canarias.
     </li>
   </ul>
   </div>

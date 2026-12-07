@@ -5,6 +5,7 @@ import {
   ElementRef,
   OnDestroy,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -13,16 +14,19 @@ import Basemap from '@arcgis/core/Basemap.js';
 import MapView from '@arcgis/core/views/MapView.js';
 import TileLayer from '@arcgis/core/layers/TileLayer.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
+import type GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js';
 import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import ColorVariable from '@arcgis/core/renderers/visualVariables/ColorVariable.js';
 import TimeInterval from '@arcgis/core/time/TimeInterval.js';
 import TimeExtent from '@arcgis/core/time/TimeExtent.js';
 import esriConfig from '@arcgis/core/config.js';
+import { isAbortError } from '@arcgis/core/core/promiseUtils.js';
 import '@arcgis/map-components/components/arcgis-time-bar';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../../environment';
 import { API_BASE_URL } from '../../config';
+import { EPISODE_PM10_COLOR_STOPS } from '../pm10-color-scale';
 
 // <arcgis-time-bar> and <arcgis-legend> are custom elements, not Angular components, so
 // TypeScript does not know their properties. This is just the part of their real API
@@ -38,6 +42,9 @@ interface ArcgisTimeBarElement extends HTMLElement {
 interface ArcgisLegendElement extends HTMLElement {
   view: MapView | undefined;
 }
+
+// Close enough to see one island whole, not a single street.
+const MAX_EPISODE_ZOOM = 9;
 
 @Component({
   selector: 'app-episode-detail',
@@ -56,9 +63,46 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
 
   protected readonly episodeId = this.route.snapshot.paramMap.get('id');
 
-  async ngAfterViewInit(): Promise<void> {
-    esriConfig.apiKey = ARCGIS_API_KEY;
+  // The legend and the time bar can only be set up once the measurements have loaded
+  // (~2 s on production). Until then the page says so, and if they never load it says
+  // that too, instead of showing a bare map.
+  protected readonly mapLoading = signal(true);
+  protected readonly mapLoadError = signal(false);
 
+  ngAfterViewInit(): void {
+    esriConfig.apiKey = ARCGIS_API_KEY;
+    void this.showMap();
+  }
+
+  protected retry(): void {
+    this.view?.destroy();
+    this.mapLoadError.set(false);
+    this.mapLoading.set(true);
+    void this.showMap();
+  }
+
+  // Opens the map on the episode's own stations: an episode only in La Gomera would
+  // otherwise start off-screen on a phone. Capped, so two stations side by side still
+  // show the island around them.
+  private async fitToStations(layer: GeoJSONLayer): Promise<void> {
+    const view = this.view;
+    if (!view || !layer.fullExtent) {
+      return;
+    }
+    try {
+      await view.goTo(layer.fullExtent.clone().expand(1.5), { animate: false });
+      if (view.zoom > MAX_EPISODE_ZOOM) {
+        await view.goTo({ center: view.center, zoom: MAX_EPISODE_ZOOM }, { animate: false });
+      }
+    } catch (error) {
+      if (isAbortError(error)) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  private async showMap(): Promise<void> {
     const measurementsLayer = new GeoJSONLayer({
       url: `${API_BASE_URL}/api/v1/episodes/${this.episodeId}/measurements`,
       title: 'PM10 medio diario (µg/m³)',
@@ -72,12 +116,8 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
           new ColorVariable({
             field: 'value',
             // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
-            stops: [
-              { value: 0, color: '#FFF3B0', label: '0 µg/m³' },
-              { value: 50, color: '#FB8C00', label: '50 µg/m³ (límite diario UE)' },
-              { value: 150, color: '#B71C1C', label: '150 µg/m³' },
-              { value: 500, color: '#4A148C', label: '500+ µg/m³' },
-            ],
+            // Shared with the Historial cards (pm10-color-scale.ts).
+            stops: EPISODE_PM10_COLOR_STOPS.map((stop) => ({ ...stop })),
           }),
         ],
       }),
@@ -99,11 +139,32 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
       map,
       center: [-15.5, 28.3], // lon, lat — centro aprox. de Canarias
       zoom: 8,
+      // Each measurement's `day` is a calendar date, read as midnight UTC. The time bar
+      // steps and filters by whole days in the view's time zone, so it must be UTC too:
+      // in the browser's own zone (Canary summer time is UTC+1), a day would start an hour
+      // before its measurements and the map would show none.
+      timeZone: 'UTC',
     });
 
-    await measurementsLayer.load();
-    const layerView = await this.view.whenLayerView(measurementsLayer);
-    const fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days');
+    let layerView: GeoJSONLayerView;
+    let fullTimeExtent: TimeExtent;
+    try {
+      await measurementsLayer.load();
+      layerView = await this.view.whenLayerView(measurementsLayer);
+      // null when the episode has no measurements: treated as a failed load below.
+      fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days', 'UTC');
+    } catch (error) {
+      // Leaving the page destroys the view, which aborts whatever it was still loading.
+      // That is the expected way out, not a failure to report.
+      if (isAbortError(error)) {
+        return;
+      }
+      this.mapLoading.set(false);
+      this.mapLoadError.set(true);
+      return;
+    }
+    this.mapLoading.set(false);
+    await this.fitToStations(measurementsLayer);
 
     const legend = this.legendRef().nativeElement;
     legend.view = this.view;

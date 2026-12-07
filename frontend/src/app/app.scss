@@ -1,32 +1,118 @@
+@use '../styles/breakpoints' as *;
+
+// The tab bar's own height on phones, not counting the device's bottom safe area.
+$tab-bar-height: 64px;
+
+#app {
+  font-family: var(--font-sans);
+
+  // Room at the bottom of every page, so the fixed tab bar never covers the last content.
+  @include phone {
+    padding-bottom: calc(#{$tab-bar-height} + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: white;
+  margin-bottom: 1rem;
+}
+
 .top-accent {
   height: 4px;
   background: var(--color-primary);
 }
 
-nav {
+.header-bar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  min-height: 56px;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brand-tagline {
+  font-weight: 400;
+  color: var(--color-text-muted);
+
+  // On a phone the name alone fits the header; the tagline would wrap it.
+  @include phone {
+    display: none;
+  }
+}
+
+.top-nav {
   display: flex;
   gap: 1.5rem;
-  padding: 1rem;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: 1rem;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: white;
+
+  // Phones navigate with the tab bar instead.
+  @include phone {
+    display: none;
+  }
 
   a {
+    // The link fills the header's height, so the whole strip is the tap target.
+    padding: 1rem 0 calc(1rem - 2px);
+    border-bottom: 2px solid transparent;
     color: var(--color-text-muted);
     text-decoration: none;
     font-weight: 600;
+    white-space: nowrap;
 
-    &.active {
-      color: var(--color-primary);
-      border-bottom: 2px solid var(--color-primary);
-      padding-bottom: 0.25rem;
+    &.active,
+    &.section-active {
+      color: var(--color-primary-text);
+      border-bottom-color: var(--color-primary);
     }
   }
 }
 
-#app {
-  font-family: var(--font-sans);
+.tab-bar {
+  display: none;
+
+  @include phone {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    min-height: $tab-bar-height;
+    box-sizing: border-box;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: white;
+    border-top: 1px solid var(--color-border);
+  }
+
+  a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border-radius: 10px;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &.active,
+    &.section-active {
+      color: var(--color-primary-text);
+      background: var(--color-primary-tint);
+      font-weight: 700;
+    }
+  }
 }

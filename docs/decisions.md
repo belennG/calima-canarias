@@ -1162,3 +1162,27 @@ final as 2015's. Metodología also said `up_to_date` was used only for the home 
 - **Provisional per day, not per episode:** more exact, but a card can only say one thing,
   and one unverified day is enough for the episode to change.
 
+
+## 2026-12-07 — Detection runs daily and keeps each episode's id
+
+**Context:** Detection only ran by hand, so production had no 2026 episodes. It also
+deleted and re-inserted every episode on each run, so every id changed, and with it
+every `/episodio/<id>` link. Run daily, that would break shared links every morning.
+
+**Decision:**
+- `save_episodes` matches each detected episode to an existing row by its dates and its
+  set of islands. A match keeps its row and id; its peaks, status and per-island rows
+  are updated. Rows that match nothing are deleted; episodes that match nothing get new
+  rows. On the local data, a second run keeps all 257 ids.
+- `ops/run-ingestion.sh detect`, from cron at 05:30 UTC. It waits for the shared lock,
+  like CAMS, so it never runs beside another memory-heavy step on the 1 GB droplet.
+- Metodología no longer says detection is compared against the MITECO/CSIC reports in
+  general: only February 2020 has been checked, by hand. A year-by-year comparison
+  (enter the "Africanos × Canarias" ranges from the reports, then count how many our
+  detection finds) is planned for v2.
+
+**Alternatives considered:**
+- **Use the start date as the URL instead of the id:** stable while the dates hold, but
+  two episodes can start the same day on distant islands, and it changes every route.
+- **Match on the start date alone:** keeps an id when an episode grows by a day, but can
+  pair an episode with a different one that happens to start the same day.

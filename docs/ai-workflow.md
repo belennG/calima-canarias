@@ -148,3 +148,10 @@ current source before a claim goes into the docs, not after.
   of `up_to_date` data, saved as `confirmed`. That showed a real bug (provisional data
   should be saved as `provisional`), but it changed her data without her OK. Lesson: ask
   before running a command that rewrites a table, even locally.
+
+- **2026-12-07, Sentry deploy.** Claude's deploy steps for #21 told María to `git pull` on
+  the droplet. The droplet has no git: repo files reach it by hand, with `scp`, and María
+  had already said so. She caught it when the step didn't apply. Only one file needed to
+  go (`docker-compose.prod.yml`); the backend code travels in the image. Lesson: before
+  writing deploy steps, list which non-image files changed and say how each one gets to
+  the server.

@@ -117,3 +117,11 @@ current source before a claim goes into the docs, not after.
   cut the restore off. Caught by keeping the container and reading `docker logs`
   (`fast shutdown request`, `oom=false`). Lesson: read the logs before assuming the data
   is bad; for a fresh container, wait for `init process complete`.
+
+- **2026-12-07, mobile navigation.** For the first mobile pass, Claude fixed the phone nav
+  by letting its links wrap onto two lines: the smallest change that stopped the overflow.
+  It never asked what a phone header should look like, so it didn't offer the standard
+  options (a menu button, a bottom tab bar), as it had done for the map's zoom. María
+  caught it reviewing the result: 81px of header on screen at all times, 27px links.
+  Lesson: for a layout change, present the usual patterns as options before picking the
+  minimal fix.

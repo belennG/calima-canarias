@@ -934,3 +934,40 @@ page scroll sideways, and the nav squeezed "Precisión del pronóstico" onto thr
 out of the map view from TypeScript with a `matchMedia` listener. It works, but it puts
 layout in two places (TypeScript and SCSS) and needs a listener cleaned up on destroy;
 CSS alone does it.
+
+## 2026-12-07 — Phones navigate with a bottom tab bar; Historial shows cards
+
+**The problem:** the first mobile pass let the nav links wrap onto two lines. That fixed
+the overflow but left an 81px header that stays on screen while scrolling, no site name,
+and links 21-27px tall, well under the 44px a finger needs. Historial was a six-column
+table on a screen with room for two or three: station codes, island lists half a screen
+wide, and a page that scrolled sideways inside its card.
+
+**Decision:**
+- Under 640px the pages are a tab bar fixed to the bottom of the screen: four 56px-tall
+  tabs with an icon and a short label ("Precisión" for "Precisión del pronóstico"). The
+  header keeps only "Alisios". Wider screens keep the links in the header.
+- Historial is a grid of cards at every width (one column on phones, as many 18rem
+  columns as fit above that). Each card shows the dates in words, the duration, the peak
+  compared with the EU daily limit ("8,8× el límite diario de la UE"), a bar, and the
+  islands from west to east. 12 cards at a time, with a "Mostrar más" button.
+- The bar fills up to 10× the EU limit (500 µg/m³). Peaks run from 50 to almost
+  1,800 µg/m³ with a median near 100, so a scale up to the highest would leave most bars
+  as slivers. 10 of 239 episodes reach the cap; their exact value is printed beside it.
+- Every bar uses the Now map's colour for "50+ µg/m³", since every episode is above the
+  limit by definition. Grading episodes by severity (e.g. 2×, 4×) is a domain choice not
+  made yet.
+- The Historial link stays marked on an episode's page (`/episodio/:id`), which lives
+  outside `/historial`.
+
+**Alternatives considered:**
+- A hamburger menu: one line of header, but the pages are hidden behind a tap, and
+  hidden navigation tends to be used less. With only four pages, a tab bar shows them
+  all, within reach of the thumb.
+- Keeping the table on wide screens and cards only on phones: either two templates to
+  keep in step, or both rendered and one hidden with CSS. The cards read well at every
+  width, and the table had no sorting that would be lost.
+
+**Not done here:** the station still shows as its code, because the episodes API returns
+only the code, and some stations have no real name in the database (their name is a code
+too). That is a data fix.

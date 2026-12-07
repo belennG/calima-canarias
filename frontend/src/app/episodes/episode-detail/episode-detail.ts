@@ -43,6 +43,9 @@ interface ArcgisLegendElement extends HTMLElement {
   view: MapView | undefined;
 }
 
+// Close enough to see one island whole, not a single street.
+const MAX_EPISODE_ZOOM = 9;
+
 @Component({
   selector: 'app-episode-detail',
   imports: [],
@@ -76,6 +79,27 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
     this.mapLoadError.set(false);
     this.mapLoading.set(true);
     void this.showMap();
+  }
+
+  // Opens the map on the episode's own stations: an episode only in La Gomera would
+  // otherwise start off-screen on a phone. Capped, so two stations side by side still
+  // show the island around them.
+  private async fitToStations(layer: GeoJSONLayer): Promise<void> {
+    const view = this.view;
+    if (!view || !layer.fullExtent) {
+      return;
+    }
+    try {
+      await view.goTo(layer.fullExtent.clone().expand(1.5), { animate: false });
+    } catch (error) {
+      if (isAbortError(error)) {
+        return;
+      }
+      throw error;
+    }
+    if (view.zoom > MAX_EPISODE_ZOOM) {
+      view.zoom = MAX_EPISODE_ZOOM;
+    }
   }
 
   private async showMap(): Promise<void> {
@@ -135,6 +159,7 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
       return;
     }
     this.mapLoading.set(false);
+    await this.fitToStations(measurementsLayer);
 
     const legend = this.legendRef().nativeElement;
     legend.view = this.view;

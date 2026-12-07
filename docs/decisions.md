@@ -1186,3 +1186,24 @@ every `/episodio/<id>` link. Run daily, that would break shared links every morn
   two episodes can start the same day on distant islands, and it changes every route.
 - **Match on the start date alone:** keeps an id when an episode grows by a day, but can
   pair an episode with a different one that happens to start the same day.
+
+## 2026-12-07 — Verification metrics are stored once a day, not computed by the API
+
+**Context:** The API computed each set of verification metrics on its first request
+after starting, from every measurement and CAMS forecast (~5.4M + ~4M rows), and kept
+it in memory: ~9 s locally, ~20 s on the droplet. The first visitor after every deploy
+or restart waited that long, at the edge of the 20 s request timeout, and the numbers
+never changed after the daily CAMS run until the next restart.
+
+**Decision:** A `verification_results` table holds each set as JSON. The CAMS cron job
+recomputes all of them (`calima-ingest compute-verification`) right after loading the
+day's forecasts, still holding the ingestion lock. The API only reads the table (~4 ms).
+If a set is missing, the API computes and stores it once, so a fresh database works
+before the first cron run.
+
+**Alternatives considered:**
+- **Compute at startup instead of on the first request:** the first visitor no longer
+  waits, but the numbers still go stale between restarts, and a 1 GB droplet would do
+  the heavy work during every deploy.
+- **Faster SQL (precomputed daily means):** cuts the time, but still recomputes the
+  same numbers on every start, when they only change once a day.

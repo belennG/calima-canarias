@@ -30,6 +30,7 @@ from calima_api.ingestion.measurements import (
 from calima_api.ingestion.stations import build_stations
 from calima_api.models import CamsForecast, Dataset, Measurement, Station
 from calima_api.monitoring import init_sentry
+from calima_api.verification.store import compute_and_store_all
 
 # Keeps each INSERT's bind-parameter count well under Postgres's limit (5 columns x
 # 5000 rows = 25000 params per statement).
@@ -233,6 +234,16 @@ def run_detect_episodes() -> None:
         saved = save_episodes(session, episodes)
 
     logger.info("Saved %d episodes", saved)
+
+
+
+@app.command("compute-verification")
+def run_compute_verification() -> None:
+    """Compute every set of forecast verification metrics and store it for the API."""
+    with Session(engine) as session:
+        compute_and_store_all(session)
+
+    logger.info("Stored the forecast verification metrics")
 
 
 if __name__ == "__main__":

@@ -80,10 +80,11 @@ hold_lock_for_seconds 2
 CAMS_LOCK_WAIT_SECONDS=10 run "$OPS_DIR/run-ingestion.sh" cams
 wait
 waited_seconds=$(awk -v start="$(docker_call_time 1)" -v end="$(docker_call_time 2)" 'BEGIN { print int(end - start) }')
-if [[ $status -eq 0 && $(docker_call_count) -eq 2 &&
+if [[ $status -eq 0 && $(docker_call_count) -eq 3 &&
       $(docker_call 1) == *"calima-ingest download-cams-latest" &&
-      $(docker_call 2) == *"calima-ingest cams-forecasts" && $waited_seconds -ge 1 ]]; then
-  pass "cams downloads without the lock, then waits for it before processing"
+      $(docker_call 2) == *"calima-ingest cams-forecasts" &&
+      $(docker_call 3) == *"calima-ingest compute-verification" && $waited_seconds -ge 1 ]]; then
+  pass "cams downloads without the lock, then waits for it before processing and verification"
 else
   fail "cams waiting for the lock (status=$status, waited=${waited_seconds}s, calls: $(cat "$DOCKER_CALLS_FILE"))"
 fi

@@ -59,6 +59,9 @@ case "${1:-}" in
     fi
     log "cams: processing started"
     ingest cams-forecasts
+    # The verification metrics compare these forecasts with the measurements, so they
+    # are recomputed here, once a day, while the lock is still held.
+    ingest compute-verification
     log "cams: finished"
     ;;
   detect)

@@ -5,6 +5,7 @@ from enum import Enum
 
 from geoalchemy2 import Geometry, WKBElement
 from sqlalchemy import ForeignKey, Index, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -149,3 +150,19 @@ class EpisodeIsland(Base):
     # The highest daily mean PM10 at any station on this island, within this island's
     # dates. Set by detection; null only on rows saved before this column existed.
     peak_value: Mapped[float | None]
+
+
+class VerificationResult(Base):
+    """One set of forecast verification metrics, as the API serves it.
+
+    Computing them reads every measurement and CAMS forecast (millions of rows, ~20 s on
+    the droplet), so the CAMS cron job computes them once a day, after the new forecasts
+    are in, and the API only reads this table.
+    """
+
+    __tablename__ = "verification_results"
+
+    name: Mapped[str] = mapped_column(primary_key=True)  # e.g. "by_lead_time_and_year"
+    computed_at: Mapped[datetime]
+    rows: Mapped[list[dict]] = mapped_column(JSONB)
+

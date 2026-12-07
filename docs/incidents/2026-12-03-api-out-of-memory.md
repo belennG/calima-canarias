@@ -98,7 +98,9 @@ did not fit.
 - **A misleading first error.** The first visible error (CORS) pointed away from the
   real problem.
 - **A wrong first suspect.** The first suspect, found by reading code (the verification
-  endpoints), was wrong. See [`docs/ai-workflow.md`](../ai-workflow.md).
+  endpoints), was wrong: the API's logs showed those requests had finished well before
+  the kill. Reading code gives suspects, not causes; the system's own record (exit code,
+  Docker's OOM flag, the kernel's report) comes first.
 
 ## Actions
 

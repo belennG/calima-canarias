@@ -39,7 +39,12 @@
 
   <!-- Only the table itself waits on the API - the text above is static and doesn't
        need to be held up by a ~5-8s query (see docs/decisions.md on why it's slow). -->
-  @if (metricList() === null) {
+  @if (metricsResource.error()) {
+    <div class="load-error" role="alert">
+      <p>No se pudo cargar la tabla.</p>
+      <button type="button" (click)="metricsResource.reload()">Volver a intentar</button>
+    </div>
+  } @else if (metricList() === null) {
     <p>Cargando tabla...</p>
   } @else {
     <div class="table-scroll">

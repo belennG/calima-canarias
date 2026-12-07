@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { VerificationService } from './verification.service';
 import { VerificationMetric } from './verification-metric.model';
 
@@ -14,7 +14,11 @@ const LEAD_TIMES = [24, 48, 72];
 })
 export class ForecastAccuracy {
   private readonly verificationService = inject(VerificationService);
-  protected readonly metricList = toSignal(this.verificationService.getMetrics(), { initialValue: null });
+  // Same pattern as Historial: a resource, so a failed request can show an error and retry.
+  protected readonly metricsResource = rxResource({ stream: () => this.verificationService.getMetrics() });
+  protected readonly metricList = computed(() =>
+    this.metricsResource.hasValue() ? this.metricsResource.value() : null,
+  );
 
   protected readonly leadTimes = LEAD_TIMES;
   protected readonly selectedLeadTime = signal(LEAD_TIMES[0]);

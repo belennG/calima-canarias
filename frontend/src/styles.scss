@@ -53,3 +53,32 @@ h2 {
 .table-scroll {
   overflow-x: auto;
 }
+
+// Shown when a request to our API fails or times out: what went wrong, and a way to try
+// again without reloading the whole page. Used by every page that loads data.
+.load-error {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: white;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+
+  p {
+    margin: 0 0 1rem;
+    font-weight: 600;
+    color: #b71c1c;
+  }
+
+  button {
+    min-height: 44px;
+    padding: 0 1.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--color-primary-text);
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+}

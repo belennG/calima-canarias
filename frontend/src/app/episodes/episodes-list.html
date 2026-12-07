@@ -1,5 +1,10 @@
 <div class="page">
-@if (episodeList() === null) {
+@if (episodesResource.error()) {
+  <div class="load-error" role="alert">
+    <p>No se pudieron cargar los episodios.</p>
+    <button type="button" (click)="episodesResource.reload()">Volver a intentar</button>
+  </div>
+} @else if (episodeList() === null) {
   <p>Cargando episodios...</p>
 } @else {
   <h1>Episodios de calima</h1>

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { EpisodesService } from './episodes.service';
 import { Episode } from './episode.model';
 import {
@@ -35,7 +35,15 @@ interface EpisodeCard {
 })
 export class EpisodesList {
   private readonly episodesService = inject(EpisodesService);
-  protected readonly episodeList = toSignal(this.episodesService.getEpisodes(), { initialValue: null });
+  // A resource rather than toSignal: besides the value it tracks loading and error, and
+  // can reload - so a failed request shows a message and a retry button instead of
+  // leaving the page on "Cargando..." for good.
+  protected readonly episodesResource = rxResource({ stream: () => this.episodesService.getEpisodes() });
+  // value() throws while the resource is in its error state, so everything else reads
+  // the list through here.
+  protected readonly episodeList = computed(() =>
+    this.episodesResource.hasValue() ? this.episodesResource.value() : null,
+  );
 
   // null means "every island" - no filter applied on that axis. The year starts on the
   // most recent year with confirmed episodes rather than "every year", since 2026 is

@@ -1070,3 +1070,71 @@ sees of the project, often before opening it.
 **Not done here:** `og:url` and `og:image` point at the Netlify address; they change if
 the site moves to its own domain. GitHub's repository preview is set by hand
 (Settings → Social preview) with the same image.
+
+## 2026-12-04 — Error reporting with Sentry: errors only, without visitor IPs
+
+**Before:** an error in the API or a cron ingestion job left a trace only in the container
+log on the droplet, which nobody reads unless something already looks broken. An error in
+a visitor's browser left no trace at all.
+
+**Decision:** Sentry (hosted, EU data region), with two projects: `calima-canarias-server`
+(the API and the `calima-ingest` CLI, which share `backend/src/calima_api/monitoring.py`)
+and `calima-canarias-frontend`. Two projects because the stack traces, alerts and noise
+differ, and a frontend error flood shouldn't bury a failed cron job.
+
+- **Errors only.** No tracing, profiling, logs or Session Replay.
+- **Off unless configured.** Nothing is sent without `SENTRY_DSN` (backend) or
+  `SENTRY_FRONTEND_DSN` (Netlify build), so tests and local runs stay silent.
+- **Environment.** The Python SDK's own default is `production`. `init_sentry()` defaults
+  to `development` instead, and `docker-compose.prod.yml` sets `production` explicitly, so
+  a laptop run is never reported as production. The frontend uses Netlify's `CONTEXT`
+  (`production`, `deploy-preview`, ...).
+- **Release.** The commit SHA on both sides: `BACKEND_IMAGE_TAG` for the API (the image has
+  no `.git` to read it from) and Netlify's `COMMIT_REF` for the frontend. An issue then
+  shows which deploy introduced it, and both apps' errors line up per commit.
+
+**What a report leaves out, and why.** The site has no accounts, so no report needs to
+know who the visitor was.
+- No user info, and request headers matching `forwarded`, `-ip`, `remote-`, `via` or
+  `-user` are dropped. Turning off user info alone is not enough: Caddy passes each
+  visitor's IP on in `X-Forwarded-For`, and that header would still be sent.
+- No cookies.
+- No local variables in stack frames. Sentry's built-in denylist hides a variable named
+  `password`, but not a password inside a connection string or a dict, which is how the
+  database driver holds it while connecting. File, line, function and the source lines
+  around each frame are still sent, which is usually enough to find the cause.
+- No location. Sentry works out an approximate location (country and city) from the
+  address each report arrives from, even with all of the above off. Sentry's "Prevent
+  Storing of IP Addresses" setting doesn't stop that, according to its docs. What does is
+  an Advanced Data Scrubbing rule, set in both projects' settings (Security & Privacy), not
+  in code: `[Remove] [Anything] from [$user.geo.**]`. Recreate it there if a project is
+  ever recreated.
+
+`backend/tests/test_monitoring.py` checks the IP header and the local variables against
+events captured in memory, and each test fails if its setting is removed.
+
+Checked on real events in Sentry: no IP address, no IP header, no cookies, 0 of 27 frames
+with variables. Before the location rule, a test event stored "Santa Cruz de Tenerife";
+after it, a new event in each project stored no location.
+
+**The frontend DSN is public.** Like the ArcGIS key, it ends up in the browser. It only
+allows sending events to this project, not reading them.
+
+**Cost:** one backend dependency (`sentry-sdk`) and one frontend dependency
+(`@sentry/angular`, about +100 kB on the main bundle: 3.85 MB to 3.95 MB).
+
+**Alternatives considered:**
+- Logging only (better container logs): no grouping of repeated errors, no alert, and
+  still nothing from the browser.
+- Self-hosted Sentry, or GlitchTip (a lighter Sentry-compatible server): no data leaves
+  our own server, but self-hosted Sentry needs far more memory than the 1 GB droplet, and
+  either one is another service to run, update and back up.
+- Tracing, logs and Session Replay: declined for now. Replay records what visitors do on
+  the page, a privacy cost this project doesn't need. Tracing adds overhead to every
+  request; worth turning on when there is a performance question to answer.
+
+**Next:**
+- Sentry Crons for the EEA, CAMS and backup jobs, so a job that silently stops running
+  raises an alert (today only a job that runs and fails does).
+- Source maps for the frontend: the production build is minified, so its stack traces
+  show one-letter names until source maps are uploaded at build time.

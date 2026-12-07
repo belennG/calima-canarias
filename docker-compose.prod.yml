@@ -33,6 +33,13 @@ services:
       - CALIMA_DATA_DIR=/app/data
       - CDSAPI_URL=${CDSAPI_URL}
       - CDSAPI_KEY=${CDSAPI_KEY}
+      # Error reporting for the API and the cron ingestion jobs (backend/src/calima_api/
+      # monitoring.py). Empty SENTRY_DSN means nothing is sent.
+      - SENTRY_DSN=${SENTRY_DSN}
+      - SENTRY_ENVIRONMENT=production
+      # The image has no .git for the SDK to read the commit from. The same SHA the
+      # frontend reports (Netlify's COMMIT_REF), so both apps' errors share one release.
+      - SENTRY_RELEASE=${BACKEND_IMAGE_TAG}
     volumes:
       - ingestion_data:/app/data
     depends_on:

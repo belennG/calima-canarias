@@ -102,6 +102,10 @@ flowchart LR
     CI["GitHub Actions\n(lint, test, build)"] -->|push image| GHCR[("GHCR")]
     GHCR -.->|pull on deploy| API
     Uptime["GitHub Actions\n(uptime check, every 15 min)"] -.->|HTTPS| Caddy
+
+    Frontend -.->|errors| Sentry["Sentry\n(error reports, EU)"]
+    API -.->|errors| Sentry
+    Cron -.->|errors| Sentry
 ```
 
 GitHub renders this diagram automatically wherever this file is viewed on github.com.
@@ -123,8 +127,12 @@ GitHub renders this diagram automatically wherever this file is viewed on github
 - **Pinned deploys:** the droplet runs one CI build, named by its commit SHA, never
   `latest`. `ops/deploy.sh <sha>` deploys it, and the same command with the previous SHA
   rolls back.
+- **Errors reported:** errors in the API, the cron ingestion jobs and visitors' browsers
+  go to Sentry (EU region), tagged with the deployed commit. Reports leave out visitor IP
+  addresses and location, cookies and local variables
+  ([decision](docs/decisions.md#2026-12-04--error-reporting-with-sentry-errors-only-without-visitor-ips)).
 
-All of these came out of a real outage, written up in
+Most of these came out of a real outage, written up in
 [`docs/incidents/2026-12-03-api-out-of-memory.md`](docs/incidents/2026-12-03-api-out-of-memory.md):
 the API was killed for running out of memory and stayed down for 23 hours.
 

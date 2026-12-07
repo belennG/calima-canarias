@@ -1,12 +1,15 @@
-# Calima Canarias
+# Alisios Canarios
 
 [![CI](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml)
 [![Uptime](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml)
 
-Analysis of Saharan dust (calima) episodes in the Canary Islands: recent evolution, how
-accurate the forecasts were, and what the episodes affect (health, aviation). See
-[`CLAUDE.md`](CLAUDE.md) for the full project scope, and [`docs/decisions.md`](docs/decisions.md)
-for the architecture decisions behind what is built so far.
+**Live site: [alisios-canarios.netlify.app](https://alisios-canarios.netlify.app/)** (in Spanish)
+· Built by María Belén Gatti ([LinkedIn](https://www.linkedin.com/in/maria-belen-gatti/))
+
+Saharan dust (calima) in the Canary Islands: a catalogue of every episode since 2013,
+and how close the CAMS forecasts came to what the stations measured.
+[`docs/decisions.md`](docs/decisions.md) records the decisions behind what is built,
+with the data that backs each one.
 
 ## Why this exists
 
@@ -18,11 +21,37 @@ Gobierno de Canarias air quality network (real-time data and a health index), an
 None of them offer:
 
 1. **A historical episode catalogue** — how many calima days per year and how intense,
-   by island and by station, since 2013.
+   by island, since 2013.
 2. **Forecast verification** — CAMS predicted X, the stations measured Y. Bias and hit
    rate by lead time (24h / 48h / 72h), tracked per year so model upgrades show up.
-3. **Impact and clarity** — episodes compared against airport visibility, with health
-   guidance in one clear, mobile-friendly view (ES / EN / DE).
+
+## What is built
+
+- **Inicio:** the latest PM10 reading at every station on a map, over the CAMS grid
+  coloured by how often each cell's forecast was right.
+- **Historial:** calima days per year since 2013, and every episode as a card with a
+  small map of the islands it reached, coloured by each island's peak. Episodes built on
+  data the EEA has not validated yet are marked provisional.
+- **Episode pages:** daily mean PM10 at each station, day by day, on a map with a time
+  slider.
+- **Precisión del pronóstico:** bias, MAE, probability of detection and false alarm ratio
+  for PM10 > 50 µg/m³, by lead time and by year.
+- **Metodología:** how each number is calculated, and its limitations.
+- **Behind it:** hourly EEA ingestion, a daily CAMS download, daily episode detection
+  and daily verification metrics, all on a schedule in production.
+
+## Later versions
+
+Planned, not built yet:
+
+- **Version 2:** the site in English and German too; airport visibility from METAR,
+  compared with PM10; a satellite image layer for each episode; a comparison of the
+  detected episodes with the official MITECO/CSIC record, year by year; GeoServer
+  publishing stations and episodes as WMS/WFS; the Izaña high-altitude station; a daily
+  bulletin written by an LLM, with an automated check that every number in it matches
+  the data; email and Telegram alerts.
+- **Version 3:** ocean chlorophyll before and after big episodes; a second dust model
+  (MONARCH) if its archive is accessible.
 
 ## About the data: what 13 years can and can't tell us
 
@@ -55,34 +84,38 @@ continent-scale study can start to.
 | [MITECO station layer](https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=estaciones.zip) | Station coordinates (49 of 56 stations) | Spanish Law 37/2007 — "Origen de los datos: Ministerio para la Transición Ecológica y el Reto Demográfico (MITECO)", with the date of the last update |
 | [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics) | Island outlines on the Historial cards (NUTS 2024, 1:1M, simplified to 300 m) | "© EuroGeographics for the administrative boundaries", with the source acknowledged and the changes stated |
 | [Copernicus Atmosphere Monitoring Service (CAMS)](https://atmosphere.copernicus.eu/) | Global atmospheric composition forecasts (PM10, dust AOD), 2015–now | CC BY — "Contains modified Copernicus Atmosphere Monitoring Service information [year]. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains." |
-| Gobierno de Canarias air quality network | Real-time data and health index for the "Now" page | Gobierno de Canarias |
+| Gobierno de Canarias air quality network | The regional network whose stations report to the EEA | Gobierno de Canarias |
 | [ArcGIS Maps SDK for JavaScript](https://developers.arcgis.com/) | Map rendering (basemap + station layer) | Powered by Esri |
 | [Phosphor Icons](https://phosphoricons.com/) | The site icon (`sun-horizon`, bold) | MIT licence, © 2023 Phosphor Icons |
-| MITECO/CSIC "Episodios naturales de partículas" annual reports | `official_episodes`, to validate our own detection against the published record | Ministerio para la Transición Ecológica |
+| MITECO/CSIC "Episodios naturales de partículas" annual reports | `official_episodes`, to compare our own detection with the published record (so far checked by hand for February 2020) | Ministerio para la Transición Ecológica |
 
 See [`docs/data-sources.md`](docs/data-sources.md) for the full access notes, gotchas and
 licence text behind each row above.
 
-> This README is a work in progress — Phase 2/3 data sources (METAR, ocean colour, a
-> second dust model) will be added here once they are actually ingested, not before.
+Data sources for later versions (METAR, ocean colour, a second dust model) will be added
+here once they are actually ingested, not before.
 
 ## Project layout
 
 ```
 backend/        FastAPI app, models, ingestion commands, analysis (see backend/README.md)
 frontend/       Angular app
-geoserver/      GeoServer config (workspaces, layers, styles)
 ops/            the droplet's crontab and scripts (ingestion lock, memory log), with tests
 docs/           data-sources.md, decisions.md (short ADRs), incidents/ (write-ups)
+spikes/         the first data exploration (notebooks), before the app existed
 docker-compose.yml
 ```
+
+To run it locally, `docker compose up -d` starts the database and the API; see
+[`backend/README.md`](backend/README.md) for the ingestion commands and migrations.
 
 ## Architecture
 
 Angular frontend on Netlify, talking to a FastAPI backend behind Caddy (HTTPS) on a single
-DigitalOcean droplet. Two cron jobs on that same droplet run the ingestion CLI against the
+DigitalOcean droplet. Cron jobs on that same droplet run the ingestion CLI against the
 external data sources and write straight into Postgres — there is no separate ingestion
-server. GitHub Actions builds and tests on every push, and publishes the backend image to
+server: EEA measurements every hour, the CAMS forecast and the verification metrics
+once a day, and episode detection once a day. GitHub Actions builds and tests on every push, and publishes the backend image to
 GHCR on merge to `main`; the droplet pulls that image when redeployed.
 
 ```mermaid
@@ -93,7 +126,7 @@ flowchart LR
     subgraph Droplet["DigitalOcean droplet"]
         Caddy --> API["FastAPI"]
         API --> DB[("Postgres + PostGIS")]
-        Cron["Cron: ingestion CLI\n(hourly EEA, daily CAMS)"] --> DB
+        Cron["Cron: ingestion CLI\n(hourly EEA, daily CAMS,\ndaily episode detection)"] --> DB
     end
 
     Cron -->|download| EEA["EEA Air Quality\nDownload Service"]
@@ -139,15 +172,19 @@ the API was killed for running out of memory and stayed down for 23 hours.
 ## Database schema
 
 One row per station (`stations`), with three tables hanging off it by `station_code`:
-hourly measurements, CAMS forecasts, and the episodes we detect. `official_episodes` is
-unrelated at the database level — it is the MITECO/CSIC published record, used to check
-our own detection by eye, not joined against it (see `docs/decisions.md`).
+hourly measurements, CAMS forecasts, and the episodes we detect. Each episode has one
+row per island it reached (`episode_islands`), with that island's own dates and peak.
+`official_episodes` is unrelated at the database level — it is the MITECO/CSIC published
+record, used to check our own detection by eye, not joined against it. Not shown:
+`verification_results`, where the daily job stores the forecast metrics as JSON for the
+API to read (see `docs/decisions.md`).
 
 ```mermaid
 erDiagram
     STATIONS ||--o{ MEASUREMENTS : "measured at"
     STATIONS ||--o{ CAMS_FORECASTS : "forecast at"
     STATIONS ||--o{ EPISODES : "peaked at"
+    EPISODES ||--|{ EPISODE_ISLANDS : "reached"
 
     STATIONS {
         string station_code PK
@@ -183,6 +220,13 @@ erDiagram
         string definition_version
         string data_status
     }
+    EPISODE_ISLANDS {
+        int episode_id PK, FK
+        string island PK
+        date start_date
+        date end_date
+        float peak_value
+    }
     OFFICIAL_EPISODES {
         int id PK
         string region
@@ -194,3 +238,10 @@ erDiagram
 ```
 
 GitHub renders this diagram automatically wherever this file is viewed on github.com.
+
+## About
+
+I'm María Belén Gatti, a frontend developer (Vue, TypeScript) moving into full-stack and
+geospatial work. This project is where I am learning the backend, SQL, GIS and DevOps
+side: from downloading the data to running it in production.
+[LinkedIn](https://www.linkedin.com/in/maria-belen-gatti/)

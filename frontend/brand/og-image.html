@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- The image shown when a link to the site is shared (Open Graph), 1200x630.
+     Rendered to public/og-image.png by render.sh. Only facts that will not go stale:
+     the February 2020 peak is the highest daily mean in the record, and "desde 2013" is where the data starts. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+  html, body { margin: 0; }
+  body {
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    color: #0f172a;
+    background: linear-gradient(160deg, #fffbeb 0%, #fef3c7 55%, #fde68a 100%);
+  }
+  .accent { height: 10px; background: #0891b2; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 56px;
+    align-items: center;
+    height: 620px;
+    padding: 0 72px;
+    box-sizing: border-box;
+  }
+  .brand { display: flex; align-items: center; gap: 28px; }
+  .brand svg { width: 120px; height: 120px; flex-shrink: 0; }
+  h1 { margin: 0; font-size: 104px; line-height: 1; letter-spacing: -0.02em; }
+  .tagline { margin: 12px 0 0; font-size: 44px; font-weight: 600; color: #92400e; }
+  .description { margin: 40px 0 0; font-size: 29px; line-height: 1.4; color: #334155; max-width: 620px; }
+  .address { margin: 36px 0 0; font-size: 26px; font-weight: 600; color: #0e7490; }
+  .fact {
+    padding: 36px 36px 32px;
+    background: #ffffff;
+    border-radius: 24px;
+    box-shadow: 0 8px 24px rgba(146, 64, 14, 0.14);
+  }
+  .fact-when { margin: 0; font-size: 26px; font-weight: 600; color: #475569; }
+  .fact-value { margin: 10px 0 0; font-size: 76px; font-weight: 700; line-height: 1; }
+  .fact-unit { font-size: 32px; font-weight: 600; color: #475569; }
+  .fact-times { margin: 16px 0 0; font-size: 28px; font-weight: 700; color: #b71c1c; }
+  .bar { margin-top: 22px; height: 14px; border-radius: 7px; background: #f1f5f9; overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 100%; background: #b71c1c; }
+  .fact-note { margin: 18px 0 0; font-size: 22px; line-height: 1.35; color: #475569; }
+</style>
+</head>
+<body>
+  <div class="accent"></div>
+  <div class="layout">
+    <div>
+      <div class="brand">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.5"/><circle cx="32" cy="28" r="14" fill="#f59e0b"/><g stroke="#b45309" stroke-width="5" stroke-linecap="round"><path d="M10 38h44"/><path d="M16 47h32"/></g></svg>
+        <div>
+          <h1>Alisios</h1>
+          <p class="tagline">Calima en Canarias</p>
+        </div>
+      </div>
+      <p class="description">PM10 hora a hora en las estaciones de las islas, los episodios de calima desde 2013 y cuánto aciertan los pronósticos.</p>
+      <p class="address">alisios-canarios.netlify.app</p>
+    </div>
+    <div class="fact">
+      <p class="fact-when">El pico más alto, febrero de 2020</p>
+      <p class="fact-value">1.795 <span class="fact-unit">µg/m³</span></p>
+      <p class="fact-times">35,9× el límite diario de la UE</p>
+      <div class="bar"><span></span></div>
+      <p class="fact-note">Media diaria de PM10 en una estación de Gran Canaria.</p>
+    </div>
+  </div>
+</body>
+</html>

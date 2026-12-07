@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  color: #475569;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+
+// Same look as a provisional bar: pale fill, dashed edge. Drawn with CSS rather than an
+// SVG <pattern>, whose url(#id) breaks in Safari and Firefox under <base href="/">.
+.swatch.provisional {
+  background: #cffafe;
+  border: 1.5px dashed var(--color-primary-text);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: inherit;
+}
+
+.grid {
+  stroke: var(--color-border);
+}
+
+.tick-label,
+.year-label {
+  font-size: 12px;
+  fill: var(--color-text-muted);
+}
+
+.value {
+  font-size: 11px;
+  fill: var(--color-text);
+}
+
+.hit-area {
+  fill: transparent;
+}
+
+.bar {
+  cursor: pointer;
+  outline: none;
+}
+
+.bar-shape {
+  fill: var(--color-primary);
+  transition:
+    fill 0.15s,
+    opacity 0.15s;
+}
+
+.bar.provisional .bar-shape {
+  fill: #cffafe;
+  stroke: var(--color-primary-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.bar:hover .bar-shape {
+  fill: var(--color-primary-text);
+}
+
+.bar.provisional:hover .bar-shape {
+  fill: #a5f3fc;
+}
+
+// With a year selected the other bars step back, but keep the shape of the series.
+.has-selection .bar:not(.selected, :hover) {
+  .bar-shape,
+  .value {
+    opacity: 0.45;
+  }
+}
+
+.bar.selected .year-label {
+  font-weight: 700;
+  fill: var(--color-text);
+}
+
+.bar:focus-visible .hit-area {
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+
+.readout {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-shape {
+    transition: none;
+  }
+}

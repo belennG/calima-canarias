@@ -1,7 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { calimaYears } from './calima-years';
 import { IslandMap } from './island-map/island-map';
 import { EPISODE_PM10_COLOR_STOPS } from './pm10-color-scale';
+import { YearChart } from './year-chart/year-chart';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { EpisodesService } from './episodes.service';
 import { Episode } from './episode.model';
@@ -25,7 +27,7 @@ interface EpisodeCard {
 
 @Component({
   selector: 'app-episodes-list',
-  imports: [RouterLink, IslandMap],
+  imports: [RouterLink, IslandMap, YearChart],
   templateUrl: './episodes-list.html',
   styleUrl: './episodes-list.scss',
 })
@@ -41,9 +43,6 @@ export class EpisodesList {
     this.episodesResource.hasValue() ? this.episodesResource.value() : null,
   );
 
-  // null means "every island" - no filter applied on that axis. The year starts on the
-  // most recent year with confirmed episodes rather than "every year", since 2026 is
-  // still in progress and showing every year by default buries it under older data.
   // The legend under the filters: the same stops as the map, evenly spaced as the map's own
   // legend draws them.
   protected readonly legendStops = EPISODE_PM10_COLOR_STOPS;
@@ -51,6 +50,12 @@ export class EpisodesList {
     (stop, index) => `${stop.color} ${(index / (EPISODE_PM10_COLOR_STOPS.length - 1)) * 100}%`,
   ).join(', ')})`;
 
+  // The chart above the filters covers every island and every year, whatever is filtered.
+  protected readonly calimaYears = computed(() => calimaYears(this.episodeList()?.episodes ?? []));
+
+  // null means "every island" - no filter applied on that axis. The year starts on the
+  // most recent year with confirmed episodes rather than "every year", since 2026 is
+  // still in progress and showing every year by default buries it under older data.
   protected readonly selectedYear = signal<string | null>('2025');
   protected readonly selectedIsland = signal<string | null>(null);
   protected readonly visibleCount = signal(PAGE_SIZE);

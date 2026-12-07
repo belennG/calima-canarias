@@ -148,8 +148,8 @@ SQL, GIS and DevOps through this project, so:
 - **Tests** for every piece of logic (parsers, episode detection, metrics).
 - **No new dependencies without asking.**
 - When something fails, show me how to debug it (logs, queries) before fixing it.
-- When you get something wrong and we catch it, add a line to `docs/ai-workflow.md`
-  (what happened, how we caught it).
+- When you get something wrong and we catch it, add a line to `notes/ai-workflow.md`
+  (what happened, how we caught it). It is private, like the rest of `notes/`.
 - Code, comments and docs in **English**.
 - **End of session:** update `notes/diario.md` with the day's steps, new concepts
   (glossary), snippets, and errors with their lesson. `notes/` is personal and

@@ -125,3 +125,11 @@ current source before a claim goes into the docs, not after.
   caught it reviewing the result: 81px of header on screen at all times, 27px links.
   Lesson: for a layout change, present the usual patterns as options before picking the
   minimal fix.
+
+- **2026-12-07, loading states.** The Historial and Precisión pages were written with
+  `toSignal` and an `if null, show "Cargando..."` template, which has no error branch: a
+  request that failed or hung left the page loading forever. The episode map had the same
+  gap (no message until its data arrived, nothing if it never did). María caught it
+  while testing: the map showed no legend, and going back left Historial on
+  "Cargando episodios...". Lesson: every request on a page needs its three states (loading, error, data) from the
+  start, and a time limit.

@@ -971,3 +971,29 @@ wide, and a page that scrolled sideways inside its card.
 **Not done here:** the station still shows as its code, because the episodes API returns
 only the code, and some stations have no real name in the database (their name is a code
 too). That is a data fix.
+
+## 2026-12-07 — Pages that load data show an error and a retry, and give up after 20 s
+
+**Context:** Historial and Precisión read the API through `toSignal(...)` with an initial
+`null`, and showed "Cargando..." while the value was `null`. A request that failed or never
+finished kept it `null` for good: the page said "Cargando episodios..." until a reload.
+The episode page set up its legend and time bar only after its measurements loaded
+(~2 s on production), with no message meanwhile, and leaving it before then logged an
+`AbortError`.
+
+**Decision:**
+- Historial and Precisión load through `rxResource` (Angular's own resource API). It
+  tracks loading, error and value, and has `reload()`, so a failure shows "No se pudieron
+  cargar..." and a "Volver a intentar" button.
+- Requests to our API carry `timeout: 20_000` (HttpClient's own option): a request the
+  browser never completes turns into that error instead of loading forever.
+- The episode map says "Cargando mediciones..." until the data is in, and shows an error
+  with a retry if the layer fails to load (including an episode with no measurements).
+  The `AbortError` from leaving mid-load is expected and ignored.
+
+**Alternatives considered:**
+- `toSignal` with `catchError` mapping the failure to an error value: works, but needs a
+  hand-made state type and a way to re-subscribe for the retry, which `rxResource`
+  already has.
+- `httpResource`, which makes the request itself: it would move the URL out of the
+  services, which the Now page and the tests use as the one place that knows the API.

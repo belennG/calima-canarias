@@ -2,10 +2,31 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Frontend</title>
+  <title>Alisios · Calima en Canarias</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <meta name="description" content="PM10 hora a hora en las estaciones de Canarias, los episodios de calima desde 2013 y cuánto aciertan los pronósticos.">
+
+  <!-- Icons: the SVG for browsers that support it, the .ico for the rest, and a PNG for
+       the iOS home screen. Sources and the render script are in frontend/brand. -->
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <!-- Share preview (Open Graph, read by WhatsApp, LinkedIn, Slack...). Link previews
+       are built by bots that do not run JavaScript, so these tags are static and the same
+       for every page. og:image must be an absolute URL. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Alisios">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://alisios-canarios.netlify.app/">
+  <meta property="og:title" content="Alisios · Calima en Canarias">
+  <meta property="og:description" content="PM10 hora a hora en las estaciones de Canarias, los episodios de calima desde 2013 y cuánto aciertan los pronósticos.">
+  <meta property="og:image" content="https://alisios-canarios.netlify.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Alisios, calima en Canarias. El pico más alto, febrero de 2020: 1.795 µg/m³ de PM10, 35,9 veces el límite diario de la UE.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">

@@ -57,6 +57,7 @@ continent-scale study can start to.
 | [Copernicus Atmosphere Monitoring Service (CAMS)](https://atmosphere.copernicus.eu/) | Global atmospheric composition forecasts (PM10, dust AOD), 2015–now | CC BY — "Contains modified Copernicus Atmosphere Monitoring Service information [year]. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains." |
 | Gobierno de Canarias air quality network | Real-time data and health index for the "Now" page | Gobierno de Canarias |
 | [ArcGIS Maps SDK for JavaScript](https://developers.arcgis.com/) | Map rendering (basemap + station layer) | Powered by Esri |
+| [Phosphor Icons](https://phosphoricons.com/) | The site icon (`sun-horizon`, bold) | MIT licence, © 2023 Phosphor Icons |
 | MITECO/CSIC "Episodios naturales de partículas" annual reports | `official_episodes`, to validate our own detection against the published record | Ministerio para la Transición Ecológica |
 
 See [`docs/data-sources.md`](docs/data-sources.md) for the full access notes, gotchas and

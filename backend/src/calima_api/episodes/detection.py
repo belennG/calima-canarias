@@ -14,8 +14,10 @@ list of island pairs - this is a modelling simplification (we cannot track the r
 physical air mass), documented as a known limitation, not hidden in the code.
 """
 
+import logging
 import math
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date, timedelta
 from itertools import combinations
 
@@ -35,6 +37,8 @@ from calima_api.models import (
 
 MIN_VALID_HOURS = 18  # 75% of 24, the EU's usual daily data-capture requirement
 PM10_THRESHOLD = 50.0  # EU daily limit, ug/m3
+logger = logging.getLogger(__name__)
+
 DEFINITION_VERSION = "v1"
 
 # Islands within this distance are treated as neighbours for episode merging - chosen
@@ -231,27 +235,96 @@ def _data_status(
     return DataStatus.CONFIRMED
 
 
+EpisodeKey = tuple[date, date, frozenset[Island]]
+
+
+def _episode_key(start_date: date, end_date: date, islands: Iterable[Island]) -> EpisodeKey:
+    return (start_date, end_date, frozenset(islands))
+
+
+def match_existing_episodes(
+    existing: dict[EpisodeKey, int], episodes: list[dict]
+) -> tuple[dict[int, dict], list[dict], set[int]]:
+    """Splits a fresh detection into episodes that already have a row and new ones.
+
+    An episode keeps its row, and so its id (the one in every /episodio link), when its
+    dates and its islands are the same as before. Returns {id: episode} for those, the
+    episodes that need a new row, and the ids of rows that match no episode any more.
+    """
+    kept: dict[int, dict] = {}
+    new: list[dict] = []
+    for episode in episodes:
+        key = _episode_key(episode["start_date"], episode["end_date"], episode["islands"])
+        episode_id = existing.get(key)
+        if episode_id is not None and episode_id not in kept:
+            kept[episode_id] = episode
+        else:
+            new.append(episode)
+    removed = set(existing.values()) - kept.keys()
+    return kept, new, removed
+
+
+def _add_island_rows(session: Session, episode_id: int, episode: dict) -> None:
+    island_peaks = episode.get("island_peaks", {})
+    for island, (start, end) in episode["islands"].items():
+        session.add(
+            EpisodeIsland(
+                episode_id=episode_id,
+                island=island,
+                start_date=start,
+                end_date=end,
+                peak_value=island_peaks.get(island),
+            )
+        )
+
+
 def save_episodes(
     session: Session,
     episodes: list[dict],
     definition_version: str = DEFINITION_VERSION,
 ) -> int:
-    """Replaces every episode for this definition_version with a freshly detected set.
+    """Saves a fresh detection for this definition_version, keeping the ids that still apply.
 
-    Episodes have no natural external key - we generate them, we don't receive them from
-    a source - so re-running detection can't upsert by one, the way stations/measurements
-    do. Instead, every existing row for this definition_version is deleted and replaced
-    wholesale: the same input data and version always produce the same set of episodes,
-    so this is still idempotent in effect, just "replace" instead of "upsert".
+    Episodes have no external key: we generate them, we don't receive them from a source.
+    So each detected episode is matched to an existing row by its dates and islands
+    (match_existing_episodes). A match keeps its row and id, with its peaks, status and
+    per-island rows brought up to date. Rows that match nothing are deleted, and episodes
+    that match nothing get new rows. Running it twice on the same data changes nothing.
     """
-    existing_ids = session.execute(
-        select(Episode.id).where(Episode.definition_version == definition_version)
+    rows = session.execute(
+        select(Episode).where(Episode.definition_version == definition_version)
     ).scalars().all()
-    if existing_ids:
-        session.execute(delete(EpisodeIsland).where(EpisodeIsland.episode_id.in_(existing_ids)))
-        session.execute(delete(Episode).where(Episode.id.in_(existing_ids)))
+    rows_by_id = {row.id: row for row in rows}
+    islands_by_episode: dict[int, set[Island]] = defaultdict(set)
+    if rows_by_id:
+        island_rows = session.execute(
+            select(EpisodeIsland.episode_id, EpisodeIsland.island).where(
+                EpisodeIsland.episode_id.in_(rows_by_id.keys())
+            )
+        ).all()
+        for episode_id, island in island_rows:
+            islands_by_episode[episode_id].add(island)
+    existing = {
+        _episode_key(row.start_date, row.end_date, islands_by_episode[row.id]): row.id for row in rows
+    }
+    kept, new, removed = match_existing_episodes(existing, episodes)
 
-    for episode in episodes:
+    # A kept episode's islands are the same, but each island's own dates and peak can
+    # change, so its island rows are written again along with the new episodes' rows.
+    stale_ids = removed | kept.keys()
+    if stale_ids:
+        session.execute(delete(EpisodeIsland).where(EpisodeIsland.episode_id.in_(stale_ids)))
+    if removed:
+        session.execute(delete(Episode).where(Episode.id.in_(removed)))
+
+    for episode_id, episode in kept.items():
+        row = rows_by_id[episode_id]
+        row.peak_value = episode["peak_value"]
+        row.peak_station_code = episode["peak_station_code"]
+        row.data_status = episode["data_status"]
+        _add_island_rows(session, episode_id, episode)
+
+    for episode in new:
         row = Episode(
             start_date=episode["start_date"],
             end_date=episode["end_date"],
@@ -262,19 +335,10 @@ def save_episodes(
         )
         session.add(row)
         session.flush()  # populates row.id, needed for the episode_islands rows below
-        island_peaks = episode.get("island_peaks", {})
-        for island, (start, end) in episode["islands"].items():
-            session.add(
-                EpisodeIsland(
-                    episode_id=row.id,
-                    island=island,
-                    start_date=start,
-                    end_date=end,
-                    peak_value=island_peaks.get(island),
-                )
-            )
+        _add_island_rows(session, row.id, episode)
 
     session.commit()
+    logger.info("Episodes: %d kept, %d new, %d removed", len(kept), len(new), len(removed))
     return len(episodes)
 
 

@@ -4,6 +4,7 @@ from calima_api.episodes.detection import (
     _data_status,
     _island_peaks,
     _peak,
+    match_existing_episodes,
     merge_into_episodes,
     neighbouring_islands,
     qualifying_days,
@@ -168,3 +169,32 @@ def test_data_status_ignores_unverified_days_outside_the_islands_own_dates():
     }
 
     assert _data_status(island_ranges, unverified) == DataStatus.CONFIRMED
+
+
+def test_match_existing_episodes_keeps_ids_for_same_dates_and_islands_only():
+    existing = {
+        (date(2020, 2, 22), date(2020, 2, 26), frozenset({Island.TENERIFE, Island.GRAN_CANARIA})): 457,
+        (date(2021, 1, 5), date(2021, 1, 6), frozenset({Island.LANZAROTE})): 480,
+        (date(2022, 3, 1), date(2022, 3, 2), frozenset({Island.LA_PALMA})): 500,
+    }
+    same = {
+        "start_date": date(2020, 2, 22),
+        "end_date": date(2020, 2, 26),
+        "islands": {
+            Island.GRAN_CANARIA: (date(2020, 2, 22), date(2020, 2, 25)),
+            Island.TENERIFE: (date(2020, 2, 23), date(2020, 2, 26)),
+        },
+    }
+    # Same start, one more day: a different episode now.
+    longer = {
+        "start_date": date(2021, 1, 5),
+        "end_date": date(2021, 1, 7),
+        "islands": {Island.LANZAROTE: (date(2021, 1, 5), date(2021, 1, 7))},
+    }
+
+    kept, new, removed = match_existing_episodes(existing, [same, longer])
+
+    assert kept == {457: same}
+    assert new == [longer]
+    assert removed == {480, 500}
+

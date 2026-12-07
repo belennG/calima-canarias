@@ -1207,3 +1207,29 @@ before the first cron run.
   the heavy work during every deploy.
 - **Faster SQL (precomputed daily means):** cuts the time, but still recomputes the
   same numbers on every start, when they only change once a day.
+
+## 2026-12-07 — The Historial chart is hand-drawn SVG, not Vega-Lite
+
+**Context:** Historial listed episodes one year at a time, so the site never showed the
+question the project starts from: how many calima days each year since 2013. One chart
+answers it. `CLAUDE.md` names Vega-Lite for charts, but it was never installed.
+
+**Decision:** An Angular component draws calima days per year as SVG bars, computed from
+the episode list the page already loads (`calima-years.ts` for the numbers,
+`year-chart-layout.ts` for the pixels, both tested). Each bar is a button that sets the
+year filter, or clears it when its year is already selected. A day counts once however
+many episodes cover it, and in its own year; an episode and its peak count in the year it
+starts, like the year filter. The chart covers every island whatever the island filter
+says: the API has no per-island dates, and an island's own range can be shorter than its
+episode's. Provisional years are a pale bar with a dashed edge rather than a hatch
+pattern, because `url(#pattern)` breaks in Safari and Firefox under `<base href="/">`.
+
+**Alternatives considered:**
+- **Vega-Lite:** axes, legend and tooltips for free, and every later chart is ~20-30
+  lines of JSON. But it is three new packages (vega, vega-lite, vega-embed, ~283 KB
+  gzipped) for one bar chart, its tooltips never quite match the site, and it evaluates
+  expressions with `new Function`, which a strict Content-Security-Policy would block.
+  Worth revisiting if the site gets time-series charts (hourly PM10 in an episode, bias
+  by lead time).
+- **No chart, only a sentence ("72 days in 2022, the most since 2013"):** cheaper, but
+  loses the shape of the series, which is what a visitor asks about first.

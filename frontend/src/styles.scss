@@ -7,6 +7,9 @@
 
 :root {
   --color-primary: #0891b2;
+  // For text: --color-primary is 3.7:1 on white, under the 4.5:1 that small text needs.
+  --color-primary-text: #0e7490;
+  --color-primary-tint: #ecfeff;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
   --color-border: #e2e8f0;

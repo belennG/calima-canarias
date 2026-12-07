@@ -5,7 +5,7 @@ import {
   formatIslands,
   formatNumber,
   formatTimesEuLimit,
-  peakBarWidth,
+  formatPeakIsland,
 } from './episode-format';
 
 describe('formatDateRange', () => {
@@ -76,14 +76,12 @@ describe('formatIslands', () => {
   });
 });
 
-describe('peakBarWidth', () => {
-  it('fills the bar in proportion up to 10× the EU limit', () => {
-    expect(peakBarWidth(50)).toBe('10%');
-    expect(peakBarWidth(250)).toBe('50%');
+describe('formatPeakIsland', () => {
+  it('names the island with the highest peak', () => {
+    expect(formatPeakIsland({ tenerife: 1399.7, gran_canaria: 1795.2, lanzarote: 438 })).toBe('Gran Canaria');
   });
 
-  it('caps at a full bar above 500 µg/m³', () => {
-    expect(peakBarWidth(500)).toBe('100%');
-    expect(peakBarWidth(1795)).toBe('100%');
+  it('gives null when no island peaks are known yet', () => {
+    expect(formatPeakIsland({})).toBeNull();
   });
 });

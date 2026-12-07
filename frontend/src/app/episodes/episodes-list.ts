@@ -1,16 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IslandMap } from './island-map/island-map';
+import { EPISODE_PM10_COLOR_STOPS } from './pm10-color-scale';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { EpisodesService } from './episodes.service';
 import { Episode } from './episode.model';
-import {
-  formatDateRange,
-  formatDuration,
-  formatIslands,
-  formatNumber,
-  formatTimesEuLimit,
-  peakBarWidth,
-} from './episode-format';
+import { formatDateRange, formatDuration, formatNumber, formatPeakIsland, formatTimesEuLimit } from './episode-format';
 
 // Cards shown at first and added by each "Mostrar más": a multiple of 1, 2 and 3, so the
 // grid's last row is full at any number of columns.
@@ -22,14 +17,14 @@ interface EpisodeCard {
   duration: string;
   peak: string;
   timesEuLimit: string;
-  barWidth: string;
-  islands: string;
-  peakStationCode: string;
+  islands: string[];
+  islandPeaks: Record<string, number>;
+  peakIsland: string | null;
 }
 
 @Component({
   selector: 'app-episodes-list',
-  imports: [RouterLink],
+  imports: [RouterLink, IslandMap],
   templateUrl: './episodes-list.html',
   styleUrl: './episodes-list.scss',
 })
@@ -48,6 +43,13 @@ export class EpisodesList {
   // null means "every island" - no filter applied on that axis. The year starts on the
   // most recent year with confirmed episodes rather than "every year", since 2026 is
   // still in progress and showing every year by default buries it under older data.
+  // The legend under the filters: the same stops as the map, evenly spaced as the map's own
+  // legend draws them.
+  protected readonly legendStops = EPISODE_PM10_COLOR_STOPS;
+  protected readonly legendGradient = `linear-gradient(90deg, ${EPISODE_PM10_COLOR_STOPS.map(
+    (stop, index) => `${stop.color} ${(index / (EPISODE_PM10_COLOR_STOPS.length - 1)) * 100}%`,
+  ).join(', ')})`;
+
   protected readonly selectedYear = signal<string | null>('2025');
   protected readonly selectedIsland = signal<string | null>(null);
   protected readonly visibleCount = signal(PAGE_SIZE);
@@ -123,9 +125,9 @@ export class EpisodesList {
       duration: formatDuration(episode.start_date, episode.end_date),
       peak: formatNumber(episode.peak_value),
       timesEuLimit: formatTimesEuLimit(episode.peak_value),
-      barWidth: peakBarWidth(episode.peak_value),
-      islands: formatIslands(episode.islands),
-      peakStationCode: episode.peak_station_code,
+      islands: episode.islands,
+      islandPeaks: episode.island_peaks ?? {},
+      peakIsland: formatPeakIsland(episode.island_peaks ?? {}),
     };
   }
 }

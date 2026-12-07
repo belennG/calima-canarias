@@ -146,3 +146,6 @@ class EpisodeIsland(Base):
     island: Mapped[Island] = mapped_column(primary_key=True)
     start_date: Mapped[date]
     end_date: Mapped[date]
+    # The highest daily mean PM10 at any station on this island, within this island's
+    # dates. Set by detection; null only on rows saved before this column existed.
+    peak_value: Mapped[float | None]

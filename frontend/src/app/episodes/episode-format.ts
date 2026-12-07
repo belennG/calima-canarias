@@ -5,7 +5,7 @@
 export const EU_DAILY_LIMIT = 50;
 
 // West to east, the order the islands sit on a map, so lists read the same everywhere.
-const ISLANDS_WEST_TO_EAST = [
+export const ISLANDS_WEST_TO_EAST = [
   'el_hierro',
   'la_palma',
   'la_gomera',
@@ -15,7 +15,7 @@ const ISLANDS_WEST_TO_EAST = [
   'lanzarote',
 ];
 
-const ISLAND_NAMES: Record<string, string> = {
+export const ISLAND_NAMES: Record<string, string> = {
   el_hierro: 'El Hierro',
   la_palma: 'La Palma',
   la_gomera: 'La Gomera',
@@ -84,12 +84,8 @@ export function formatIslands(islands: string[]): string {
   return known.map((island) => ISLAND_NAMES[island]).join(' · ');
 }
 
-// The bar fills up to 10× the EU limit. Peaks run from 50 to almost 1,800 µg/m³ with a
-// median near 100, so a scale up to the highest peak would leave most bars as slivers;
-// the few peaks above 500 show a full bar, and the exact value is printed beside it.
-const BAR_FULL_AT = EU_DAILY_LIMIT * 10;
-
-/** Width of the intensity bar, as a CSS percentage. */
-export function peakBarWidth(peakValue: number): string {
-  return `${Math.min(100, Math.round((peakValue / BAR_FULL_AT) * 100))}%`;
+/** "Gran Canaria": the island with the highest peak, or null when no peaks are known. */
+export function formatPeakIsland(islandPeaks: Readonly<Record<string, number>>): string | null {
+  const ranked = Object.entries(islandPeaks).sort(([, a], [, b]) => b - a);
+  return ranked.length === 0 ? null : (ISLAND_NAMES[ranked[0][0]] ?? null);
 }

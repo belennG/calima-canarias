@@ -174,6 +174,22 @@ def _peak(
     return max(candidates)
 
 
+def _island_peaks(
+    island_ranges: dict[Island, tuple[date, date]],
+    means: list[tuple[Island, str, date, float, int]],
+) -> dict[Island, float]:
+    """The highest daily mean on each island, within that island's own dates in the episode.
+
+    Same days and same means as _peak, split by island, so the episode's peak is always
+    the highest of its islands' peaks.
+    """
+    peaks: dict[Island, float] = {}
+    for island, _station_code, day, mean, _valid_hours in means:
+        if island in island_ranges and island_ranges[island][0] <= day <= island_ranges[island][1]:
+            peaks[island] = max(peaks.get(island, mean), mean)
+    return peaks
+
+
 def save_episodes(
     session: Session,
     episodes: list[dict],
@@ -206,8 +222,17 @@ def save_episodes(
         )
         session.add(row)
         session.flush()  # populates row.id, needed for the episode_islands rows below
+        island_peaks = episode.get("island_peaks", {})
         for island, (start, end) in episode["islands"].items():
-            session.add(EpisodeIsland(episode_id=row.id, island=island, start_date=start, end_date=end))
+            session.add(
+                EpisodeIsland(
+                    episode_id=row.id,
+                    island=island,
+                    start_date=start,
+                    end_date=end,
+                    peak_value=island_peaks.get(island),
+                )
+            )
 
     session.commit()
     return len(episodes)
@@ -227,6 +252,7 @@ def detect_episodes(session: Session) -> list[dict]:
             "peak_value": _peak(island_ranges, means)[0],
             "peak_station_code": _peak(island_ranges, means)[1],
             "islands": island_ranges,
+            "island_peaks": _island_peaks(island_ranges, means),
         }
         for island_ranges in episodes
     ]

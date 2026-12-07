@@ -14,6 +14,7 @@ const EPISODE_LIST: EpisodeList = {
       peak_value: 440,
       peak_station_code: 'ES1914A',
       islands: ['tenerife'],
+      island_peaks: { tenerife: 440 },
     },
   ],
 };
@@ -55,6 +56,17 @@ describe('EpisodesList', () => {
 
     expect(page.querySelectorAll('.episode-card').length).toBe(1);
     expect(page.textContent).toContain('8 sep 2025');
+  });
+
+  it('draws each card with the island map and names the island of the peak', async () => {
+    const page = await render(of(EPISODE_LIST));
+    const card = page.querySelector('.episode-card')!;
+
+    expect(card.querySelectorAll('app-island-map path').length).toBe(7);
+    expect(card.querySelector('app-island-map svg')?.getAttribute('aria-label')).toBe(
+      'Isla con calima: Tenerife 440 µg/m³.',
+    );
+    expect(card.textContent).toContain('Pico en Tenerife');
   });
 
   it('shows an error with a retry button instead of loading forever when the request fails', async () => {

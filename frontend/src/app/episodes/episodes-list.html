@@ -32,6 +32,16 @@
     </label>
   </div>
 
+  <div class="legend" aria-hidden="true">
+    <span class="legend-title">Color de cada isla: su pico de PM10</span>
+    <span class="legend-ramp" [style.background]="legendGradient"></span>
+    <span class="legend-labels">
+      @for (stop of legendStops; track stop.value) {
+        <span>{{ stop.value === 500 ? '500+' : stop.value }}{{ stop.value === 50 ? ' límite UE' : '' }}</span>
+      }
+    </span>
+  </div>
+
   @if (cards().length === 0) {
     <p class="empty">No hay episodios con estos filtros.</p>
   }
@@ -44,13 +54,14 @@
             <span class="dates">{{ card.dates }}</span>
             <span class="duration">{{ card.duration }}</span>
           </span>
+          <app-island-map class="island-map" [islands]="card.islands" [islandPeaks]="card.islandPeaks" />
           <span class="peak-line">
             <span class="peak">{{ card.peak }}<span class="unit"> µg/m³</span></span>
             <span class="times-limit">{{ card.timesEuLimit }}</span>
           </span>
-          <span class="bar" aria-hidden="true"><span class="bar-fill" [style.width]="card.barWidth"></span></span>
-          <span class="islands">{{ card.islands }}</span>
-          <span class="station">Estación del pico: {{ card.peakStationCode }}</span>
+          @if (card.peakIsland) {
+            <span class="peak-island">Pico en {{ card.peakIsland }}</span>
+          }
           <span class="see-map">Ver en el mapa →</span>
         </a>
       </li>
@@ -62,5 +73,11 @@
       Mostrar {{ nextBatchSize() }} más (quedan {{ remainingCount() }})
     </button>
   }
+
+  <p class="source-note">
+    Contornos de las islas: © EuroGeographics para los límites administrativos. Fuente:
+    <a href="https://ec.europa.eu/eurostat/web/gisco" target="_blank" rel="noopener">Eurostat GISCO</a>
+    (NUTS 2024), simplificados para este mapa.
+  </p>
 }
 </div>

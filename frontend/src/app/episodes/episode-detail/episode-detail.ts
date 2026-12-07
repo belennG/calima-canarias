@@ -5,6 +5,7 @@ import {
   ElementRef,
   OnDestroy,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -13,12 +14,14 @@ import Basemap from '@arcgis/core/Basemap.js';
 import MapView from '@arcgis/core/views/MapView.js';
 import TileLayer from '@arcgis/core/layers/TileLayer.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
+import type GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js';
 import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import ColorVariable from '@arcgis/core/renderers/visualVariables/ColorVariable.js';
 import TimeInterval from '@arcgis/core/time/TimeInterval.js';
 import TimeExtent from '@arcgis/core/time/TimeExtent.js';
 import esriConfig from '@arcgis/core/config.js';
+import { isAbortError } from '@arcgis/core/core/promiseUtils.js';
 import '@arcgis/map-components/components/arcgis-time-bar';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../../environment';
@@ -56,9 +59,25 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
 
   protected readonly episodeId = this.route.snapshot.paramMap.get('id');
 
-  async ngAfterViewInit(): Promise<void> {
-    esriConfig.apiKey = ARCGIS_API_KEY;
+  // The legend and the time bar can only be set up once the measurements have loaded
+  // (~2 s on production). Until then the page says so, and if they never load it says
+  // that too, instead of showing a bare map.
+  protected readonly mapLoading = signal(true);
+  protected readonly mapLoadError = signal(false);
 
+  ngAfterViewInit(): void {
+    esriConfig.apiKey = ARCGIS_API_KEY;
+    void this.showMap();
+  }
+
+  protected retry(): void {
+    this.view?.destroy();
+    this.mapLoadError.set(false);
+    this.mapLoading.set(true);
+    void this.showMap();
+  }
+
+  private async showMap(): Promise<void> {
     const measurementsLayer = new GeoJSONLayer({
       url: `${API_BASE_URL}/api/v1/episodes/${this.episodeId}/measurements`,
       title: 'PM10 medio diario (µg/m³)',
@@ -101,9 +120,24 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
       zoom: 8,
     });
 
-    await measurementsLayer.load();
-    const layerView = await this.view.whenLayerView(measurementsLayer);
-    const fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days');
+    let layerView: GeoJSONLayerView;
+    let fullTimeExtent: TimeExtent;
+    try {
+      await measurementsLayer.load();
+      layerView = await this.view.whenLayerView(measurementsLayer);
+      // null when the episode has no measurements: treated as a failed load below.
+      fullTimeExtent = measurementsLayer.timeInfo!.fullTimeExtent!.expandTo('days');
+    } catch (error) {
+      // Leaving the page destroys the view, which aborts whatever it was still loading.
+      // That is the expected way out, not a failure to report.
+      if (isAbortError(error)) {
+        return;
+      }
+      this.mapLoading.set(false);
+      this.mapLoadError.set(true);
+      return;
+    }
+    this.mapLoading.set(false);
 
     const legend = this.legendRef().nativeElement;
     legend.view = this.view;

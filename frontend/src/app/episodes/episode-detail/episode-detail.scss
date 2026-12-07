@@ -26,8 +26,12 @@
   }
 }
 
-.map {
+.map-area {
   grid-area: map;
+  position: relative; // anchors the loading and error message over the map
+}
+
+.map {
   // MapView fills its container, so the container needs an explicit height.
   height: 500px;
 
@@ -46,4 +50,44 @@ arcgis-time-bar {
 arcgis-legend {
   grid-area: legend;
   width: auto; // the component's own default is a fixed 300px
+}
+
+.map-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  pointer-events: none; // never blocks zoom or drag once the map responds
+
+  &--error {
+    color: #b71c1c;
+    font-weight: bold;
+    background: rgba(255, 255, 255, 0.85);
+    pointer-events: auto; // the retry button has to be clickable
+
+    p {
+      margin: 0;
+    }
+  }
+
+  button {
+    min-height: 44px;
+    padding: 0 1.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--color-primary-text);
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+  }
 }

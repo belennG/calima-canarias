@@ -133,3 +133,7 @@ current source before a claim goes into the docs, not after.
   while testing: the map showed no legend, and going back left Historial on
   "Cargando episodios...". Lesson: every request on a page needs its three states (loading, error, data) from the
   start, and a time limit.
+  Pushing the fix then broke CI: the new component tests import the services, which import
+  the generated `environment.ts`, and CI only generated it for the build. Claude ran the
+  tests locally, where the file already existed. Caught by the red check on the PR; fixed
+  with a `pretest` step. Lesson: run the suite the way CI does, from a clean checkout.

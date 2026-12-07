@@ -77,8 +77,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The tests import src/app/environment.ts (through the services), which pretest
+      # generates. They never call ArcGIS, so a placeholder key is enough here.
       - name: Run tests
         run: npm test -- --watch=false
+        env:
+          ARCGIS_API_KEY: placeholder-not-used-by-tests
 
       # Only the build needs this - it is baked into the browser bundle either way,
       # so the value itself is not a secret (see CLAUDE.md on the ArcGIS key), but a

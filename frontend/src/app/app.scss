@@ -41,6 +41,16 @@ $tab-bar-height: 64px;
   text-decoration: none;
 }
 
+.brand-tagline {
+  font-weight: 400;
+  color: var(--color-text-muted);
+
+  // On a phone the name alone fits the header; the tagline would wrap it.
+  @include phone {
+    display: none;
+  }
+}
+
 .top-nav {
   display: flex;
   gap: 1.5rem;

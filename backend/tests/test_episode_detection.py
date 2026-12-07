@@ -1,6 +1,7 @@
 from datetime import date
 
 from calima_api.episodes.detection import (
+    _data_status,
     _island_peaks,
     _peak,
     merge_into_episodes,
@@ -8,7 +9,7 @@ from calima_api.episodes.detection import (
     qualifying_days,
     required_stations,
 )
-from calima_api.models import Island
+from calima_api.models import DataStatus, Island
 
 
 def test_required_stations_is_half_rounded_up_never_below_one():
@@ -145,3 +146,25 @@ def test_episode_peak_is_the_highest_island_peak():
     ]
 
     assert _peak(island_ranges, means)[0] == max(_island_peaks(island_ranges, means).values())
+
+
+def test_data_status_is_provisional_when_any_island_day_has_unverified_readings():
+    island_ranges = {
+        Island.TENERIFE: (date(2026, 3, 1), date(2026, 3, 3)),
+        Island.GRAN_CANARIA: (date(2026, 3, 2), date(2026, 3, 2)),
+    }
+    unverified = {(Island.GRAN_CANARIA, date(2026, 3, 2))}
+
+    assert _data_status(island_ranges, unverified) == DataStatus.PROVISIONAL
+
+
+def test_data_status_ignores_unverified_days_outside_the_islands_own_dates():
+    island_ranges = {Island.TENERIFE: (date(2026, 3, 1), date(2026, 3, 3))}
+    unverified = {
+        # Same island, the day after the episode ends.
+        (Island.TENERIFE, date(2026, 3, 4)),
+        # Inside the dates, but an island the episode did not reach.
+        (Island.LANZAROTE, date(2026, 3, 2)),
+    }
+
+    assert _data_status(island_ranges, unverified) == DataStatus.CONFIRMED

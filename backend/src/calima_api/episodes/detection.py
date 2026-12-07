@@ -23,7 +23,15 @@ from sqlalchemy import Date, cast, delete, func, select
 from sqlalchemy.orm import Session
 
 from calima_api.ingestion.stations import ISLAND_CENTROIDS
-from calima_api.models import DataStatus, Episode, EpisodeIsland, Island, Measurement, Station
+from calima_api.models import (
+    Dataset,
+    DataStatus,
+    Episode,
+    EpisodeIsland,
+    Island,
+    Measurement,
+    Station,
+)
 
 MIN_VALID_HOURS = 18  # 75% of 24, the EU's usual daily data-capture requirement
 PM10_THRESHOLD = 50.0  # EU daily limit, ug/m3
@@ -52,6 +60,22 @@ def daily_means(session: Session) -> list[tuple[Island, str, date, float, int]]:
         .having(func.count(Measurement.value) >= MIN_VALID_HOURS)
     )
     return [tuple(row) for row in session.execute(statement).all()]
+
+
+def unverified_island_days(session: Session) -> set[tuple[Island, date]]:
+    """Island-days with at least one reading from the EEA's up_to_date dataset.
+
+    up_to_date readings have not been validated by the EEA yet, and the verified dataset
+    replaces them about a year later. An episode that uses any of them can still change.
+    """
+    day = cast(Measurement.start_utc, Date)
+    statement = (
+        select(Station.island, day)
+        .join(Station, Station.station_code == Measurement.station_code)
+        .where(Measurement.value.is_not(None), Measurement.dataset == Dataset.UP_TO_DATE)
+        .distinct()
+    )
+    return {tuple(row) for row in session.execute(statement).all()}
 
 
 def stations_per_island(session: Session) -> dict[Island, int]:
@@ -190,11 +214,27 @@ def _island_peaks(
     return peaks
 
 
+def _data_status(
+    island_ranges: dict[Island, tuple[date, date]],
+    unverified: set[tuple[Island, date]],
+) -> DataStatus:
+    """Provisional if any of the episode's island-days has unverified readings, else confirmed.
+
+    Re-running detection once the verified data is loaded turns it into confirmed.
+    """
+    for island, (start, end) in island_ranges.items():
+        day = start
+        while day <= end:
+            if (island, day) in unverified:
+                return DataStatus.PROVISIONAL
+            day += timedelta(days=1)
+    return DataStatus.CONFIRMED
+
+
 def save_episodes(
     session: Session,
     episodes: list[dict],
     definition_version: str = DEFINITION_VERSION,
-    data_status: DataStatus = DataStatus.CONFIRMED,
 ) -> int:
     """Replaces every episode for this definition_version with a freshly detected set.
 
@@ -218,7 +258,7 @@ def save_episodes(
             peak_value=episode["peak_value"],
             peak_station_code=episode["peak_station_code"],
             definition_version=definition_version,
-            data_status=data_status,
+            data_status=episode["data_status"],
         )
         session.add(row)
         session.flush()  # populates row.id, needed for the episode_islands rows below
@@ -244,6 +284,7 @@ def detect_episodes(session: Session) -> list[dict]:
     counts = stations_per_island(session)
     qualifying = qualifying_days(means, counts)
     episodes = merge_into_episodes(qualifying)
+    unverified = unverified_island_days(session)
 
     return [
         {
@@ -253,6 +294,7 @@ def detect_episodes(session: Session) -> list[dict]:
             "peak_station_code": _peak(island_ranges, means)[1],
             "islands": island_ranges,
             "island_peaks": _island_peaks(island_ranges, means),
+            "data_status": _data_status(island_ranges, unverified),
         }
         for island_ranges in episodes
     ]

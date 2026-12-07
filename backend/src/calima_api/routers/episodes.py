@@ -23,6 +23,8 @@ def episode_to_dict(
         # Keyed by island, e.g. {"gran_canaria": 1795.2}. Lets the Historial cards colour
         # each island by its own peak without loading every episode's measurements.
         "island_peaks": island_peaks or {},
+        # "provisional" when the episode uses EEA readings that are not validated yet.
+        "data_status": episode.data_status.value,
     }
 
 

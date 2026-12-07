@@ -23,6 +23,7 @@ def test_episode_to_dict_includes_dates_peak_and_islands():
     assert result["peak_value"] == 1795.2
     assert result["peak_station_code"] == "35019002"
     assert result["islands"] == ["fuerteventura", "lanzarote"]
+    assert result["data_status"] == "confirmed"
 
 
 def test_episode_to_dict_handles_an_episode_with_no_islands_yet():

@@ -650,7 +650,8 @@ ownership change persists on the volume, so normal (non-root) runs work from the
 upserted 1,400 rows (56 stations x 25 lead times) from the day's run, matching a local
 run exactly. Cron installed for 06:00 UTC daily (the droplet's system time is already
 UTC) - chosen as a buffer after the 00 UTC run's nominal time, given ADS queue times
-observed anywhere from ~2 minutes to several hours. The EEA up-to-date feed's own
+observed anywhere from ~2 minutes to several hours. *(Superseded by the 2026-12-07 entry
+below: at 06:00 the day's run is not published yet.)* The EEA up-to-date feed's own
 cron: same pattern, hourly at minute 15 (offset from CAMS's 06:00 so the two never
 start in the same minute).
 
@@ -1233,3 +1234,37 @@ pattern, because `url(#pattern)` breaks in Safari and Firefox under `<base href=
   by lead time).
 - **No chart, only a sentence ("72 days in 2022, the most since 2013"):** cheaper, but
   loses the shape of the series, which is what a visitor asks about first.
+
+## 2026-12-07 — The daily CAMS download runs at 11:00 UTC and catches up on missed days
+
+**Found:** production had a single 2026 CAMS run, the one from 2 December, downloaded
+by hand while setting up the cron. Every 06:00 run since then was rejected by the ADS
+with `400 ... Request has not produced a valid combination of values`. ECMWF guarantees
+the 00 UTC run on the ADS only by **10:00 UTC** ("Data availability" in the
+[CAMS global forecast documentation](https://confluence.ecmwf.int/display/CKB/CAMS:+Global+atmospheric+composition+forecast+data+documentation));
+until then, the day's date is not among the values the ADS accepts, so the request is
+refused as invalid rather than queued. The error only reached a log file on the droplet;
+the ingestion CLI reports to Sentry since the same day.
+
+**Decision, two parts:**
+1. **Cron at 11:00 UTC** (`ops/crontab`): one hour after the guarantee. The EEA job
+   runs at minute 15 and episode detection at 05:30, so they still never start together,
+   and the download runs outside the ingestion lock anyway (`ops/run-ingestion.sh`).
+2. **`download-cams-latest` catches up**: it requests every 00 UTC run of the last 7
+   days that has no file yet, oldest first, one request per day. Usually that is only
+   today's run; after a missed day (ADS late, droplet down) the next run fetches it.
+   If a day still fails, the others are kept and the command ends with an error, so
+   Sentry hears about it and the day is retried the next morning. Before 10:00 UTC it
+   stops at yesterday's run, so a manual run at any hour does not ask for an
+   unpublished one.
+
+**Alternatives considered:**
+- **Only move the cron:** fixes the cause, but a single bad day (ADS later than its
+  guarantee, a deploy at 11:00) would still lose that day's forecasts for good.
+- **Retry inside the command until the run appears:** keeps a container alive for hours
+  on a 1 GB droplet, the memory pressure behind the 2026-12-03 outage.
+- **One request for the whole missing range:** a single queue wait instead of one per
+  day, but if any day in the range fails, none of them arrive.
+- **No limit on how far back it looks:** a wrong date or an emptied data folder could
+  queue hundreds of requests. Seven days covers a realistic outage; anything older is a
+  backfill, done with `spikes/src/spikes/download_cams.py` and loaded by hand.

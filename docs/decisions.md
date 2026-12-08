@@ -1268,3 +1268,28 @@ the ingestion CLI reports to Sentry since the same day.
 - **No limit on how far back it looks:** a wrong date or an emptied data folder could
   queue hundreds of requests. Seven days covers a realistic outage; anything older is a
   backfill, done with `spikes/src/spikes/download_cams.py` and loaded by hand.
+
+## 2026-12-08 — Pages are lazy-loaded, and the rest preloaded after the first
+
+**Context:** `app.routes.ts` imported the five pages at the top of the file, so the
+bundler put all of them, the ArcGIS map code included, in `main.js`: every visit
+downloaded every page before showing any. The initial bundle was 4.00 MB (824 kB
+compressed), over the 3 MB warning budget for weeks, and the episode header went past
+the 4 MB error budget, which failed the frontend build in CI and on Netlify.
+
+**Decision:** Each route uses `loadComponent: () => import(...)`, so each page is its
+own chunk, fetched when its route is first opened. The router is set up with
+`withPreloading(PreloadAllModules)`: once the first page is shown, it downloads the other
+pages in the background, so the next click does not wait. The initial bundle is now
+775 kB (147 kB compressed), under both budgets. Whatever URL a visitor opens first (a
+link straight to an episode, say) is the page that loads first.
+
+**Alternatives considered:**
+- **Raise the budget to 5 MB:** one line, but the site stays as heavy, and the budget
+  is there to catch exactly this.
+- **Lazy loading without preloading:** downloads only the pages a visitor opens, but
+  the first click to each page waits for its chunk. With five pages, most of them a few
+  kB, preloading costs little: after Inicio it adds about 90 kB compressed, most of it
+  the episode page.
+- **Preload on hover or when a link is visible** (e.g. `ngx-quicklink`): downloads
+  less, but it is a new dependency for a five-page site.

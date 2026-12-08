@@ -1,6 +1,8 @@
 // Plain-language formatting for an episode card. Pure functions on the API's values, so
 // each rule is tested on its own (episode-format.spec.ts).
 
+import { Episode } from './episode.model';
+
 /** EU daily limit for PM10, the reference every episode is compared with (µg/m³). */
 export const EU_DAILY_LIMIT = 50;
 
@@ -88,4 +90,26 @@ export function formatIslands(islands: string[]): string {
 export function formatPeakIsland(islandPeaks: Readonly<Record<string, number>>): string | null {
   const ranked = Object.entries(islandPeaks).sort(([, a], [, b]) => b - a);
   return ranked.length === 0 ? null : (ISLAND_NAMES[ranked[0][0]] ?? null);
+}
+
+/** What the episode page says above its map. */
+export interface EpisodeSummary {
+  dates: string;
+  duration: string;
+  islands: string;
+  peak: string;
+  provisional: boolean;
+}
+
+/** "1049 µg/m³ en Gran Canaria, 21× el límite diario de la UE", and the rest of the header. */
+export function episodeSummary(episode: Episode): EpisodeSummary {
+  const peakIsland = formatPeakIsland(episode.island_peaks ?? {});
+  const peakPlace = peakIsland ? ` en ${peakIsland}` : '';
+  return {
+    dates: formatDateRange(episode.start_date, episode.end_date),
+    duration: formatDuration(episode.start_date, episode.end_date),
+    islands: formatIslands(episode.islands),
+    peak: `${formatNumber(episode.peak_value)} µg/m³${peakPlace}, ${formatTimesEuLimit(episode.peak_value)}`,
+    provisional: episode.data_status === 'provisional',
+  };
 }

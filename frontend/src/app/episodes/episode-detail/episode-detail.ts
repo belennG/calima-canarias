@@ -4,10 +4,12 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   OnDestroy,
+  computed,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import EsriMap from '@arcgis/core/Map.js';
 import Basemap from '@arcgis/core/Basemap.js';
@@ -27,6 +29,8 @@ import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../../environment';
 import { API_BASE_URL } from '../../config';
 import { EPISODE_PM10_COLOR_STOPS } from '../pm10-color-scale';
+import { EpisodesService } from '../episodes.service';
+import { episodeSummary } from '../episode-format';
 
 // <arcgis-time-bar> and <arcgis-legend> are custom elements, not Angular components, so
 // TypeScript does not know their properties. This is just the part of their real API
@@ -62,6 +66,16 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
   private view?: MapView;
 
   protected readonly episodeId = this.route.snapshot.paramMap.get('id');
+
+  // The header (dates, islands, peak) comes from the same episode list Historial loads:
+  // the API has no single-episode endpoint. If that request fails, the header falls back
+  // to a plain title; the map below has its own loading and error states.
+  private readonly episodesService = inject(EpisodesService);
+  private readonly episodes = rxResource({ stream: () => this.episodesService.getEpisodes() });
+  protected readonly summary = computed(() => {
+    const episode = this.episodes.value()?.episodes.find((candidate) => String(candidate.id) === this.episodeId);
+    return episode ? episodeSummary(episode) : null;
+  });
 
   // The legend and the time bar can only be set up once the measurements have loaded
   // (~2 s on production). Until then the page says so, and if they never load it says

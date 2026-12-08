@@ -1,4 +1,30 @@
-<h1>Episodio #{{ episodeId }}</h1>
+<header class="episode-header">
+  @if (summary(); as summary) {
+    <p class="eyebrow">
+      Episodio de calima
+      @if (summary.provisional) {
+        <span class="provisional-badge">Provisional</span>
+      }
+    </p>
+    <h1>{{ summary.dates }}</h1>
+    <dl class="facts">
+      <div>
+        <dt>Duración</dt>
+        <dd>{{ summary.duration }}</dd>
+      </div>
+      <div>
+        <dt>Islas</dt>
+        <dd>{{ summary.islands }}</dd>
+      </div>
+      <div>
+        <dt>Pico</dt>
+        <dd>{{ summary.peak }}</dd>
+      </div>
+    </dl>
+  } @else {
+    <h1>Episodio de calima</h1>
+  }
+</header>
 
 <div class="map-layout">
   <div class="map-area">

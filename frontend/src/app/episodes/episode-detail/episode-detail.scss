@@ -91,3 +91,53 @@ arcgis-legend {
     cursor: pointer;
   }
 }
+
+.episode-header {
+  margin: 1rem 0 1.25rem;
+
+  h1 {
+    margin: 0.25rem 0 0.75rem;
+  }
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+// Same badge as the Historial cards.
+.provisional-badge {
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.8125rem;
+    color: #475569;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+}

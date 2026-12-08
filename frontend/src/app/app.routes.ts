@@ -1,15 +1,34 @@
 import { Routes } from '@angular/router';
-import { Now } from './now/now';
-import { EpisodesList } from './episodes/episodes-list';
-import { EpisodeDetail } from './episodes/episode-detail/episode-detail';
-import { ForecastAccuracy } from './forecast-accuracy/forecast-accuracy';
-import { Methodology } from './methodology/methodology';
 import { HOME_TITLE, pageTitle } from './page-title';
 
+// Each page loads its own chunk on first visit, so the map code (ArcGIS) is not part of
+// the initial bundle every page has to download.
 export const routes: Routes = [
-  { path: '', component: Now, title: HOME_TITLE },
-  { path: 'historial', component: EpisodesList, title: pageTitle('Historial') },
-  { path: 'episodio/:id', component: EpisodeDetail, title: pageTitle('Episodio de calima') },
-  { path: 'precision-pronostico', component: ForecastAccuracy, title: pageTitle('Precisión del pronóstico') },
-  { path: 'metodologia', component: Methodology, title: pageTitle('Metodología') },
+  {
+    path: '',
+    loadComponent: () => import('./now/now').then((module) => module.Now),
+    title: HOME_TITLE,
+  },
+  {
+    path: 'historial',
+    loadComponent: () => import('./episodes/episodes-list').then((module) => module.EpisodesList),
+    title: pageTitle('Historial'),
+  },
+  {
+    path: 'episodio/:id',
+    loadComponent: () =>
+      import('./episodes/episode-detail/episode-detail').then((module) => module.EpisodeDetail),
+    title: pageTitle('Episodio de calima'),
+  },
+  {
+    path: 'precision-pronostico',
+    loadComponent: () =>
+      import('./forecast-accuracy/forecast-accuracy').then((module) => module.ForecastAccuracy),
+    title: pageTitle('Precisión del pronóstico'),
+  },
+  {
+    path: 'metodologia',
+    loadComponent: () => import('./methodology/methodology').then((module) => module.Methodology),
+    title: pageTitle('Metodología'),
+  },
 ];

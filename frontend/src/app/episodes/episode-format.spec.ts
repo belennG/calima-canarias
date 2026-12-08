@@ -1,5 +1,7 @@
+import { Episode } from './episode.model';
 import {
   durationInDays,
+  episodeSummary,
   formatDateRange,
   formatDuration,
   formatIslands,
@@ -83,5 +85,38 @@ describe('formatPeakIsland', () => {
 
   it('gives null when no island peaks are known yet', () => {
     expect(formatPeakIsland({})).toBeNull();
+  });
+});
+
+describe('episodeSummary', () => {
+  const episode: Episode = {
+    id: 258,
+    start_date: '2020-02-22',
+    end_date: '2020-02-25',
+    peak_value: 1049.4,
+    peak_station_code: '35001001',
+    islands: ['gran_canaria', 'tenerife'],
+    island_peaks: { tenerife: 612, gran_canaria: 1049.4 },
+    data_status: 'confirmed',
+  };
+
+  it('says when, how long, where and how high', () => {
+    expect(episodeSummary(episode)).toEqual({
+      dates: '22–25 feb 2020',
+      duration: '4 días',
+      islands: 'Tenerife · Gran Canaria',
+      peak: '1049,4 µg/m³ en Gran Canaria, 21× el límite diario de la UE',
+      provisional: false,
+    });
+  });
+
+  it('leaves out the island when no island peaks are known yet', () => {
+    expect(episodeSummary({ ...episode, island_peaks: {} }).peak).toBe(
+      '1049,4 µg/m³, 21× el límite diario de la UE',
+    );
+  });
+
+  it('marks an episode built on unvalidated data as provisional', () => {
+    expect(episodeSummary({ ...episode, data_status: 'provisional' }).provisional).toBe(true);
   });
 });

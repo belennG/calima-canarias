@@ -200,6 +200,8 @@ export class Now implements AfterViewInit, OnDestroy {
         visualVariables: [
           new ColorVariable({
             field: 'value',
+            // Without a title the legend falls back to the field name, "value".
+            legendOptions: { title: 'Por estación' },
             // A different scale from episode detail's, on purpose (docs/decisions.md):
             // the median station-day since 2013 is ~19 µg/m³, and only 10 of 239
             // episodes ever reached 500+. Episode detail's 0/50/150/500 scale would

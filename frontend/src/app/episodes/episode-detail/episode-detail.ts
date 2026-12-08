@@ -115,6 +115,8 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
         visualVariables: [
           new ColorVariable({
             field: 'value',
+            // Without a title the legend falls back to the field name, "value".
+            legendOptions: { title: 'Media diaria por estación' },
             // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
             // Shared with the Historial cards (pm10-color-scale.ts).
             stops: EPISODE_PM10_COLOR_STOPS.map((stop) => ({ ...stop })),

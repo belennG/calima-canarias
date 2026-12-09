@@ -35,9 +35,9 @@ def test_qualifying_days_needs_n_stations_over_threshold_same_island_same_day():
     counts = {Island.LANZAROTE: 4}  # N = 2
     day = date(2020, 2, 22)
     means = [
-        (Island.LANZAROTE, "A", day, 60.0, 24),
-        (Island.LANZAROTE, "B", day, 55.0, 24),
-        (Island.LANZAROTE, "C", day, 10.0, 24),  # below threshold, doesn't count
+        (Island.LANZAROTE, "A", day, 60.0),
+        (Island.LANZAROTE, "B", day, 55.0),
+        (Island.LANZAROTE, "C", day, 10.0),  # below threshold, doesn't count
     ]
 
     assert qualifying_days(means, counts) == {(Island.LANZAROTE, day)}
@@ -46,7 +46,7 @@ def test_qualifying_days_needs_n_stations_over_threshold_same_island_same_day():
 def test_qualifying_days_excludes_days_below_the_island_n():
     counts = {Island.LANZAROTE: 4}  # N = 2
     day = date(2020, 2, 22)
-    means = [(Island.LANZAROTE, "A", day, 60.0, 24)]  # only 1 station over, N needs 2
+    means = [(Island.LANZAROTE, "A", day, 60.0)]  # only 1 station over, N needs 2
 
     assert qualifying_days(means, counts) == set()
 
@@ -111,9 +111,9 @@ def test_merge_into_episodes_does_not_join_distant_islands():
 def test_peak_finds_the_highest_mean_within_the_episode_range():
     island_ranges = {Island.TENERIFE: (date(2020, 2, 22), date(2020, 2, 23))}
     means = [
-        (Island.TENERIFE, "A", date(2020, 2, 22), 60.0, 24),
-        (Island.TENERIFE, "B", date(2020, 2, 23), 95.0, 24),
-        (Island.TENERIFE, "C", date(2020, 2, 24), 999.0, 24),  # outside the range
+        (Island.TENERIFE, "A", date(2020, 2, 22), 60.0),
+        (Island.TENERIFE, "B", date(2020, 2, 23), 95.0),
+        (Island.TENERIFE, "C", date(2020, 2, 24), 999.0),  # outside the range
     ]
 
     assert _peak(island_ranges, means) == (95.0, "B")
@@ -125,12 +125,12 @@ def test_island_peaks_takes_each_islands_highest_mean_within_its_own_dates():
         Island.GRAN_CANARIA: (date(2020, 2, 23), date(2020, 2, 24)),
     }
     means = [
-        (Island.TENERIFE, "A", date(2020, 2, 22), 60.0, 24),
-        (Island.TENERIFE, "B", date(2020, 2, 23), 95.0, 24),
-        (Island.TENERIFE, "B", date(2020, 2, 24), 400.0, 24),  # after Tenerife's dates
-        (Island.GRAN_CANARIA, "C", date(2020, 2, 22), 500.0, 24),  # before Gran Canaria's dates
-        (Island.GRAN_CANARIA, "C", date(2020, 2, 24), 180.0, 24),
-        (Island.LANZAROTE, "D", date(2020, 2, 23), 900.0, 24),  # not in this episode
+        (Island.TENERIFE, "A", date(2020, 2, 22), 60.0),
+        (Island.TENERIFE, "B", date(2020, 2, 23), 95.0),
+        (Island.TENERIFE, "B", date(2020, 2, 24), 400.0),  # after Tenerife's dates
+        (Island.GRAN_CANARIA, "C", date(2020, 2, 22), 500.0),  # before Gran Canaria's dates
+        (Island.GRAN_CANARIA, "C", date(2020, 2, 24), 180.0),
+        (Island.LANZAROTE, "D", date(2020, 2, 23), 900.0),  # not in this episode
     ]
 
     assert _island_peaks(island_ranges, means) == {Island.TENERIFE: 95.0, Island.GRAN_CANARIA: 180.0}
@@ -142,8 +142,8 @@ def test_episode_peak_is_the_highest_island_peak():
         Island.LA_GOMERA: (date(2020, 2, 22), date(2020, 2, 22)),
     }
     means = [
-        (Island.TENERIFE, "A", date(2020, 2, 23), 140.0, 24),
-        (Island.LA_GOMERA, "B", date(2020, 2, 22), 210.0, 24),
+        (Island.TENERIFE, "A", date(2020, 2, 23), 140.0),
+        (Island.LA_GOMERA, "B", date(2020, 2, 22), 210.0),
     ]
 
     assert _peak(island_ranges, means)[0] == max(_island_peaks(island_ranges, means).values())

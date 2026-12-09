@@ -3,16 +3,20 @@
 One GeoJSON Feature per (station, day) - not one Feature per station - so the frontend
 map can animate it day by day with ArcGIS's Time Bar (`<arcgis-time-bar>`), which
 expects a time field on every feature.
+
+The daily means are the same ones episode detection uses (daily_means.py): a station-day
+with too few valid hours is left off the map, as it was left out of the episode's peak.
 """
 
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from calima_api.daily_means import daily_means_statement
 from calima_api.database import get_db
-from calima_api.models import Episode, EpisodeIsland, Measurement, Station
+from calima_api.models import Episode, EpisodeIsland, Station
 from calima_api.routers.geojson import feature_collection, point_feature
 
 router = APIRouter()
@@ -44,20 +48,17 @@ def episode_measurements(episode_id: int, db: Session = Depends(get_db)) -> dict
         select(EpisodeIsland.island).where(EpisodeIsland.episode_id == episode_id)
     ).scalars().all()
 
-    day = cast(Measurement.start_utc, Date)
+    daily = daily_means_statement(episode.start_date, episode.end_date).subquery()
     rows = db.execute(
         select(
             Station,
             func.ST_X(Station.location),
             func.ST_Y(Station.location),
-            day.label("day"),
-            func.avg(Measurement.value),
+            daily.c.day,
+            daily.c.daily_mean,
         )
-        .join(Measurement, Measurement.station_code == Station.station_code)
+        .join(daily, daily.c.station_code == Station.station_code)
         .where(Station.island.in_(islands))
-        .where(day.between(episode.start_date, episode.end_date))
-        .where(Measurement.value.is_not(None))
-        .group_by(Station.station_code, day)
     ).all()
 
     return feature_collection(

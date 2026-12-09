@@ -29,6 +29,7 @@ By topic; the entries themselves are in date order.
 - [Episode definition v1](#episode-definition-v1)
 - [Episodes built on unverified EEA data are saved as provisional](#2026-12-07--episodes-built-on-unverified-eea-data-are-saved-as-provisional) (2026-12-07)
 - [Detection runs daily and keeps each episode's id](#2026-12-07--detection-runs-daily-and-keeps-each-episodes-id) (2026-12-07)
+- [One daily-mean rule for detection, verification and the episode map](#2026-12-09--one-daily-mean-rule-for-detection-verification-and-the-episode-map) (2026-12-09)
 
 **CAMS and forecast verification**
 
@@ -1373,3 +1374,25 @@ table it needs will be designed then, together with the code that fills it.
 **Alternative considered:** keep the table with a comment saying it is not filled yet.
 It costs nothing to keep, but a schema with an empty table that nothing uses reads as a
 feature that exists, and the README diagram showed it as one.
+
+## 2026-12-09 — One daily-mean rule for detection, verification and the episode map
+
+**Context:** three places turn hourly readings into daily means: episode detection,
+forecast verification, and `GET /episodes/{id}/measurements`, which feeds the episode
+map. Detection and verification each had their own copy of the query, of the 18-hour
+rule and of the 50 ug/m3 limit. The episode map had no 18-hour rule at all, so it showed
+555 station-days averaged from fewer hours, and 13 of them were higher than the
+episode's own peak.
+
+**Decision:** one module, `daily_means.py`, holds `MIN_VALID_HOURS`, `PM10_DAILY_LIMIT`
+and the daily-mean query, and all three import it. Checked against the local database
+before and after: the same 257 episodes and the same verification metrics; the daily
+means differ only in the 15th decimal place on 5 of 230,785 station-days, from Postgres
+summing in a different order. The episode map lost the 555 short days and nothing else.
+
+**Still open:** the map shows every station of the episode's islands for the whole
+episode, while each island's peak only counts that island's own dates. So on 9
+station-days the map still shows a value above the episode's peak: one station on an
+island that did not qualify that day (e.g. Fuerteventura, 2021-08-17, 213 ug/m3, in an
+episode whose peak is 174). Not changed: whether the map should follow each island's
+own dates is a design question, not a bug.

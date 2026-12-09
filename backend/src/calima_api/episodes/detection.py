@@ -1,7 +1,7 @@
 """Episode detection v1 (see docs/decisions.md).
 
 A day qualifies for an island when N or more of that island's stations have a daily mean
-PM10 above PM10_THRESHOLD (N = at least half the island's stations, rounded up, never
+PM10 above PM10_DAILY_LIMIT (N = at least half the island's stations, rounded up, never
 below 1 - see the "episode_islands" decision in docs/decisions.md for why, and for El
 Hierro's single-station edge case).
 
@@ -24,6 +24,7 @@ from itertools import combinations
 from sqlalchemy import Date, cast, delete, func, select
 from sqlalchemy.orm import Session
 
+from calima_api.daily_means import PM10_DAILY_LIMIT, daily_means_statement
 from calima_api.ingestion.stations import ISLAND_CENTROIDS
 from calima_api.models import (
     Dataset,
@@ -35,11 +36,12 @@ from calima_api.models import (
     Station,
 )
 
-MIN_VALID_HOURS = 18  # 75% of 24, the EU's usual daily data-capture requirement
-PM10_THRESHOLD = 50.0  # EU daily limit, ug/m3
 logger = logging.getLogger(__name__)
 
 DEFINITION_VERSION = "v1"
+
+# One station's daily mean: (island, station_code, day, daily_mean).
+DailyMean = tuple[Island, str, date, float]
 
 # Islands within this distance are treated as neighbours for episode merging - chosen
 # from the real centroid distances (see docs/decisions.md): every pair under ~164 km,
@@ -47,21 +49,11 @@ DEFINITION_VERSION = "v1"
 ISLAND_ADJACENCY_KM = 180
 
 
-def daily_means(session: Session) -> list[tuple[Island, str, date, float, int]]:
-    """Daily mean PM10 per station, for days with at least MIN_VALID_HOURS valid readings."""
-    day = cast(Measurement.start_utc, Date)
-    statement = (
-        select(
-            Station.island,
-            Measurement.station_code,
-            day.label("day"),
-            func.avg(Measurement.value).label("daily_mean"),
-            func.count(Measurement.value).label("valid_hours"),
-        )
-        .join(Station, Station.station_code == Measurement.station_code)
-        .where(Measurement.value.is_not(None))
-        .group_by(Station.island, Measurement.station_code, day)
-        .having(func.count(Measurement.value) >= MIN_VALID_HOURS)
+def daily_means(session: Session) -> list[DailyMean]:
+    """Every station's daily means (see daily_means.py), with the station's island."""
+    daily = daily_means_statement().subquery()
+    statement = select(Station.island, daily.c.station_code, daily.c.day, daily.c.daily_mean).join(
+        Station, Station.station_code == daily.c.station_code
     )
     return [tuple(row) for row in session.execute(statement).all()]
 
@@ -94,13 +86,13 @@ def required_stations(island: Island, stations_per_island_count: dict[Island, in
 
 
 def qualifying_days(
-    means: list[tuple[Island, str, date, float, int]],
+    means: list[DailyMean],
     stations_per_island_count: dict[Island, int],
 ) -> set[tuple[Island, date]]:
-    """(island, day) pairs where enough of that island's stations exceeded PM10_THRESHOLD."""
+    """(island, day) pairs where enough of that island's stations exceeded PM10_DAILY_LIMIT."""
     stations_over_threshold: dict[tuple[Island, date], set[str]] = defaultdict(set)
-    for island, station_code, day, mean, _valid_hours in means:
-        if mean > PM10_THRESHOLD:
+    for island, station_code, day, mean in means:
+        if mean > PM10_DAILY_LIMIT:
             stations_over_threshold[(island, day)].add(station_code)
 
     return {
@@ -191,12 +183,12 @@ def merge_into_episodes(qualifying: set[tuple[Island, date]]) -> list[dict[Islan
 
 def _peak(
     island_ranges: dict[Island, tuple[date, date]],
-    means: list[tuple[Island, str, date, float, int]],
+    means: list[DailyMean],
 ) -> tuple[float, str]:
     """The highest daily mean (and the station that measured it) across this episode."""
     candidates = [
         (mean, station_code)
-        for island, station_code, day, mean, _valid_hours in means
+        for island, station_code, day, mean in means
         if island in island_ranges and island_ranges[island][0] <= day <= island_ranges[island][1]
     ]
     return max(candidates)
@@ -204,7 +196,7 @@ def _peak(
 
 def _island_peaks(
     island_ranges: dict[Island, tuple[date, date]],
-    means: list[tuple[Island, str, date, float, int]],
+    means: list[DailyMean],
 ) -> dict[Island, float]:
     """The highest daily mean on each island, within that island's own dates in the episode.
 
@@ -212,7 +204,7 @@ def _island_peaks(
     the highest of its islands' peaks.
     """
     peaks: dict[Island, float] = {}
-    for island, _station_code, day, mean, _valid_hours in means:
+    for island, _station_code, day, mean in means:
         if island in island_ranges and island_ranges[island][0] <= day <= island_ranges[island][1]:
             peaks[island] = max(peaks.get(island, mean), mean)
     return peaks

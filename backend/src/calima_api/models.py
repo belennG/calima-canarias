@@ -50,12 +50,6 @@ class DataStatus(str, Enum):
     CONFIRMED = "confirmed"
 
 
-class DustType(str, Enum):
-    AFRICAN = "african"
-    BIOMASS_BURNING = "biomass_burning"
-    EUROPEAN_SULFATE = "european_sulfate"
-
-
 class Station(Base):
     __tablename__ = "stations"
 
@@ -105,19 +99,6 @@ class Episode(Base):
     peak_station_code: Mapped[str] = mapped_column(ForeignKey("stations.station_code"))
     definition_version: Mapped[str]
     data_status: Mapped[DataStatus]
-
-
-class OfficialEpisode(Base):
-    """Hand-entered rows from the MITECO/CSIC annual reports, to validate our own detection."""
-
-    __tablename__ = "official_episodes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    region: Mapped[str]  # always "CANARIAS" for the MVP, see docs/decisions.md
-    dust_type: Mapped[DustType]
-    start_date: Mapped[date]
-    end_date: Mapped[date]
-    source_report: Mapped[str]
 
 
 class CamsForecast(Base):

@@ -20,6 +20,7 @@ By topic; the entries themselves are in date order.
 - [Backfilling `altitude_m` from Open-Elevation](#2026-11-26--backfilling-altitude_m-from-open-elevation) (2026-11-26)
 - [Measurements ingestion: dataset tag, batching, and the file-overlap finding](#2026-11-27--measurements-ingestion-dataset-tag-batching-and-the-file-overlap-finding) (2026-11-27)
 - [`episode_islands`: one episode can span several islands](#2026-11-27--episode_islands-one-episode-can-span-several-islands) (2026-11-27)
+- [`official_episodes` dropped: no code used it](#2026-12-09--official_episodes-dropped-no-code-used-it) (2026-12-09)
 - [Ingesting EEA's up-to-date feed for the Now page](#2026-11-29--ingesting-eeas-up-to-date-feed-for-the-now-page) (2026-11-29)
 - [The hourly EEA job upserts only recent rows, not the whole year](#2026-12-04--the-hourly-eea-job-upserts-only-recent-rows-not-the-whole-year) (2026-12-04)
 
@@ -126,7 +127,8 @@ parse reliably with a generic script — columns do not align at fixed character
 positions, and a cell can hold one to three day ranges. For the MVP we hand-enter the
 relevant Canarias ranges (starting with February 2020). A general PDF-table parser for
 all available years (2013–2025) is a phase-2 task if we end up needing full automated
-validation.
+validation. *(The table was never filled and was dropped: see "`official_episodes`
+dropped", 2026-12-09.)*
 
 ## 2026-11-26 — Enums for closed-set columns, and a new `stations.station_area`
 
@@ -1355,3 +1357,19 @@ link straight to an episode, say) is the page that loads first.
   the episode page.
 - **Preload on hover or when a link is visible** (e.g. `ngx-quicklink`): downloads
   less, but it is a new dependency for a five-page site.
+
+## 2026-12-09 — `official_episodes` dropped: no code used it
+
+**Context:** `official_episodes` and its `DustType` enum were created on 2026-11-26 to
+hold episode dates from the MITECO/CSIC annual reports, so our own detection could be
+checked against the published record. No rows were ever entered, and no code read or
+wrote the table: the February 2020 check was done by reading the report itself (see the
+2026-11-26 entry).
+
+**Decision:** remove the model and the enum, and drop the table and its `dusttype` type
+in a migration. The comparison with the MITECO/CSIC record stays in phase 2, and the
+table it needs will be designed then, together with the code that fills it.
+
+**Alternative considered:** keep the table with a comment saying it is not filled yet.
+It costs nothing to keep, but a schema with an empty table that nothing uses reads as a
+feature that exists, and the README diagram showed it as one.

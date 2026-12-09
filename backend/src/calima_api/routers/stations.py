@@ -2,7 +2,7 @@
 GET /stations/current: each station's latest PM10 reading, for the Now page.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, true
@@ -126,7 +126,8 @@ def list_stations_current(db: Session = Depends(get_db)) -> dict:
         ).join(latest_measurement, true())
     ).all()
 
-    now = datetime.utcnow()  # naive, like start_utc: this column has no timezone, see models.py
+    # Naive UTC, like start_utc: that column has no timezone (see models.py).
+    now = datetime.now(UTC).replace(tzinfo=None)
     return feature_collection(
         [
             current_station_to_feature(station, lon, lat, start_utc, value, dataset, now)

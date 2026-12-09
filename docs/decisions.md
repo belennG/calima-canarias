@@ -1,10 +1,70 @@
 # Decisions
 
-Short architecture decision records (ADRs) for `calima-canarias`: one entry per
+Architecture decision records (ADRs) for `calima-canarias`: one entry per
 non-trivial decision, with the date, why we chose it, and the alternative we did not
 pick. Decisions made during the data spike itself are already recorded in
 `docs/data-sources.md` (section 5) and are not repeated here; this file covers
 decisions from the MVP build onward.
+
+## Index
+
+By topic; the entries themselves are in date order.
+
+**Data and database**
+
+- [Core tables: `stations`, `measurements`, `episodes`](#2026-11-26--core-tables-stations-measurements-episodes) (2026-11-26)
+- [`official_episodes`: schema, and why it is scoped down for the MVP](#2026-11-26--official_episodes-schema-and-why-it-is-scoped-down-for-the-mvp) (2026-11-26)
+- [Enums for closed-set columns, and a new `stations.station_area`](#2026-11-26--enums-for-closed-set-columns-and-a-new-stationsstation_area) (2026-11-26)
+- [`measurements.validity`, and why `value` is nullable](#2026-11-26--measurementsvalidity-and-why-value-is-nullable) (2026-11-26)
+- [Stations ingestion: source of truth, and 3 more nullable columns](#2026-11-26--stations-ingestion-source-of-truth-and-3-more-nullable-columns) (2026-11-26)
+- [Backfilling `altitude_m` from Open-Elevation](#2026-11-26--backfilling-altitude_m-from-open-elevation) (2026-11-26)
+- [Measurements ingestion: dataset tag, batching, and the file-overlap finding](#2026-11-27--measurements-ingestion-dataset-tag-batching-and-the-file-overlap-finding) (2026-11-27)
+- [`episode_islands`: one episode can span several islands](#2026-11-27--episode_islands-one-episode-can-span-several-islands) (2026-11-27)
+- [Ingesting EEA's up-to-date feed for the Now page](#2026-11-29--ingesting-eeas-up-to-date-feed-for-the-now-page) (2026-11-29)
+- [The hourly EEA job upserts only recent rows, not the whole year](#2026-12-04--the-hourly-eea-job-upserts-only-recent-rows-not-the-whole-year) (2026-12-04)
+
+**Episodes**
+
+- [Episode definition v1](#episode-definition-v1)
+- [Episodes built on unverified EEA data are saved as provisional](#2026-12-07--episodes-built-on-unverified-eea-data-are-saved-as-provisional) (2026-12-07)
+- [Detection runs daily and keeps each episode's id](#2026-12-07--detection-runs-daily-and-keeps-each-episodes-id) (2026-12-07)
+
+**CAMS and forecast verification**
+
+- [CAMS forecasts: nearest grid cell, not bilinear](#2026-11-27--cams-forecasts-nearest-grid-cell-not-bilinear) (2026-11-27)
+- [Forecast verification: daily means, and how a "lead time" maps to a day](#2026-11-27--forecast-verification-daily-means-and-how-a-lead-time-maps-to-a-day) (2026-11-27)
+- [Verification metrics are stored once a day, not computed by the API](#2026-12-07--verification-metrics-are-stored-once-a-day-not-computed-by-the-api) (2026-12-07)
+- [The daily CAMS download runs at 11:00 UTC and catches up on missed days](#2026-12-07--the-daily-cams-download-runs-at-1100-utc-and-catches-up-on-missed-days) (2026-12-07)
+
+**API**
+
+- [`GET /stations/current` was taking 5-6 seconds on every call](#2026-12-02--get-stationscurrent-was-taking-5-6-seconds-on-every-call) (2026-12-02)
+
+**Frontend**
+
+- [Episode detail: Time Bar component, not the classic TimeSlider widget](#2026-11-28--episode-detail-time-bar-component-not-the-classic-timeslider-widget) (2026-11-28)
+- [Bundle budget raised again, for real this time: route lazy-loading is overdue](#2026-11-29--bundle-budget-raised-again-for-real-this-time-route-lazy-loading-is-overdue) (2026-11-29)
+- [The Now page needs its own color scale, not episode detail's](#2026-11-29--the-now-page-needs-its-own-color-scale-not-episode-details) (2026-11-29)
+- [Missing `@arcgis/core` theme CSS, found while moving the legend into the map](#2026-11-30--missing-arcgiscore-theme-css-found-while-moving-the-legend-into-the-map) (2026-11-30)
+- [Now page: a visible loading state, one fetch instead of two, a readable popup](#2026-12-01--now-page-a-visible-loading-state-one-fetch-instead-of-two-a-readable-popup) (2026-12-01)
+- [The basemap only broke in the real production build: raster tiles instead of a named vector basemap](#2026-12-01--the-basemap-only-broke-in-the-real-production-build-raster-tiles-instead-of-a-named-vector-basemap) (2026-12-01)
+- [Mobile layout: legends move below the map, placed by CSS](#2026-12-04--mobile-layout-legends-move-below-the-map-placed-by-css) (2026-12-04)
+- [Phones navigate with a bottom tab bar; Historial shows cards](#2026-12-07--phones-navigate-with-a-bottom-tab-bar-historial-shows-cards) (2026-12-07)
+- [Pages that load data show an error and a retry, and give up after 20 s](#2026-12-07--pages-that-load-data-show-an-error-and-a-retry-and-give-up-after-20-s) (2026-12-07)
+- [Historial cards draw the islands, coloured by each island's own peak](#2026-12-07--historial-cards-draw-the-islands-coloured-by-each-islands-own-peak) (2026-12-07)
+- [Site icon, tab titles and share preview](#2026-12-07--site-icon-tab-titles-and-share-preview) (2026-12-07)
+- [The Historial chart is hand-drawn SVG, not Vega-Lite](#2026-12-07--the-historial-chart-is-hand-drawn-svg-not-vega-lite) (2026-12-07)
+- [Pages are lazy-loaded, and the rest preloaded after the first](#2026-12-08--pages-are-lazy-loaded-and-the-rest-preloaded-after-the-first) (2026-12-08)
+
+**Operations**
+
+- [CI, and building the backend image once in CI instead of on the deploy host](#2026-12-01--ci-and-building-the-backend-image-once-in-ci-instead-of-on-the-deploy-host) (2026-12-01)
+- [Daily CAMS cron: the ingestion paths only worked inside a full git checkout](#2026-12-02--daily-cams-cron-the-ingestion-paths-only-worked-inside-a-full-git-checkout) (2026-12-02)
+- [Production resilience, after the API was killed for running out of memory](#2026-12-04--production-resilience-after-the-api-was-killed-for-running-out-of-memory) (2026-12-04)
+- [Restart the API when it hangs, not only when it exits](#2026-12-04--restart-the-api-when-it-hangs-not-only-when-it-exits) (2026-12-04)
+- [Nightly database backup, with a copy off the droplet](#2026-12-04--nightly-database-backup-with-a-copy-off-the-droplet) (2026-12-04)
+- [The droplet runs a pinned backend image, not `latest`](#2026-12-04--the-droplet-runs-a-pinned-backend-image-not-latest) (2026-12-04)
+- [Error reporting with Sentry: errors only, without visitor IPs](#2026-12-04--error-reporting-with-sentry-errors-only-without-visitor-ips) (2026-12-04)
 
 ## 2026-11-26 — Core tables: `stations`, `measurements`, `episodes`
 
@@ -436,7 +496,8 @@ downloads all of them regardless of which page they open - including the ~700 kB
 transfer size that `@arcgis/core` and its Popup/Legend/Time Bar widgets add. Raising the
 budget twice in two days is a sign this is no longer a "nice to have": lazy-loading each
 route (Angular's `loadComponent`) should be the next infra task, before a third page adds
-to this same number again.
+to this same number again. *(Done on 2026-12-08, see the last entry: pages are
+lazy-loaded.)*
 
 ## 2026-11-29 — The Now page needs its own color scale, not episode detail's
 
@@ -936,6 +997,74 @@ out of the map view from TypeScript with a `matchMedia` listener. It works, but 
 layout in two places (TypeScript and SCSS) and needs a listener cleaned up on destroy;
 CSS alone does it.
 
+## 2026-12-04 — Error reporting with Sentry: errors only, without visitor IPs
+
+**Before:** an error in the API or a cron ingestion job left a trace only in the container
+log on the droplet, which nobody reads unless something already looks broken. An error in
+a visitor's browser left no trace at all.
+
+**Decision:** Sentry (hosted, EU data region), with two projects: `calima-canarias-server`
+(the API and the `calima-ingest` CLI, which share `backend/src/calima_api/monitoring.py`)
+and `calima-canarias-frontend`. Two projects because the stack traces, alerts and noise
+differ, and a frontend error flood shouldn't bury a failed cron job.
+
+- **Errors only.** No tracing, profiling, logs or Session Replay.
+- **Off unless configured.** Nothing is sent without `SENTRY_DSN` (backend) or
+  `SENTRY_FRONTEND_DSN` (Netlify build), so tests and local runs stay silent.
+- **Environment.** The Python SDK's own default is `production`. `init_sentry()` defaults
+  to `development` instead, and `docker-compose.prod.yml` sets `production` explicitly, so
+  a laptop run is never reported as production. The frontend uses Netlify's `CONTEXT`
+  (`production`, `deploy-preview`, ...).
+- **Release.** The commit SHA on both sides: `BACKEND_IMAGE_TAG` for the API (the image has
+  no `.git` to read it from) and Netlify's `COMMIT_REF` for the frontend. An issue then
+  shows which deploy introduced it, and both apps' errors line up per commit.
+
+**What a report leaves out, and why.** The site has no accounts, so no report needs to
+know who the visitor was.
+- No user info, and request headers matching `forwarded`, `-ip`, `remote-`, `via` or
+  `-user` are dropped. Turning off user info alone is not enough: Caddy passes each
+  visitor's IP on in `X-Forwarded-For`, and that header would still be sent.
+- No cookies.
+- No local variables in stack frames. Sentry's built-in denylist hides a variable named
+  `password`, but not a password inside a connection string or a dict, which is how the
+  database driver holds it while connecting. File, line, function and the source lines
+  around each frame are still sent, which is usually enough to find the cause.
+- No location. Sentry works out an approximate location (country and city) from the
+  address each report arrives from, even with all of the above off. Sentry's "Prevent
+  Storing of IP Addresses" setting doesn't stop that, according to its docs. What does is
+  an Advanced Data Scrubbing rule, set in both projects' settings (Security & Privacy), not
+  in code: `[Remove] [Anything] from [$user.geo.**]`. Recreate it there if a project is
+  ever recreated.
+
+`backend/tests/test_monitoring.py` checks the IP header and the local variables against
+events captured in memory, and each test fails if its setting is removed.
+
+Checked on real events in Sentry: no IP address, no IP header, no cookies, 0 of 27 frames
+with variables. Before the location rule, a test event stored "Santa Cruz de Tenerife";
+after it, a new event in each project stored no location.
+
+**The frontend DSN is public.** Like the ArcGIS key, it ends up in the browser. It only
+allows sending events to this project, not reading them.
+
+**Cost:** one backend dependency (`sentry-sdk`) and one frontend dependency
+(`@sentry/angular`, about +100 kB on the main bundle: 3.85 MB to 3.95 MB).
+
+**Alternatives considered:**
+- Logging only (better container logs): no grouping of repeated errors, no alert, and
+  still nothing from the browser.
+- Self-hosted Sentry, or GlitchTip (a lighter Sentry-compatible server): no data leaves
+  our own server, but self-hosted Sentry needs far more memory than the 1 GB droplet, and
+  either one is another service to run, update and back up.
+- Tracing, logs and Session Replay: declined for now. Replay records what visitors do on
+  the page, a privacy cost this project doesn't need. Tracing adds overhead to every
+  request; worth turning on when there is a performance question to answer.
+
+**Next:**
+- Sentry Crons for the EEA, CAMS and backup jobs, so a job that silently stops running
+  raises an alert (today only a job that runs and fails does).
+- Source maps for the frontend: the production build is minified, so its stack traces
+  show one-letter names until source maps are uploaded at build time.
+
 ## 2026-12-07 — Phones navigate with a bottom tab bar; Historial shows cards
 
 **The problem:** the first mobile pass let the nav links wrap onto two lines. That fixed
@@ -1072,74 +1201,6 @@ sees of the project, often before opening it.
 the site moves to its own domain. GitHub's repository preview is set by hand
 (Settings → Social preview) with the same image.
 
-## 2026-12-04 — Error reporting with Sentry: errors only, without visitor IPs
-
-**Before:** an error in the API or a cron ingestion job left a trace only in the container
-log on the droplet, which nobody reads unless something already looks broken. An error in
-a visitor's browser left no trace at all.
-
-**Decision:** Sentry (hosted, EU data region), with two projects: `calima-canarias-server`
-(the API and the `calima-ingest` CLI, which share `backend/src/calima_api/monitoring.py`)
-and `calima-canarias-frontend`. Two projects because the stack traces, alerts and noise
-differ, and a frontend error flood shouldn't bury a failed cron job.
-
-- **Errors only.** No tracing, profiling, logs or Session Replay.
-- **Off unless configured.** Nothing is sent without `SENTRY_DSN` (backend) or
-  `SENTRY_FRONTEND_DSN` (Netlify build), so tests and local runs stay silent.
-- **Environment.** The Python SDK's own default is `production`. `init_sentry()` defaults
-  to `development` instead, and `docker-compose.prod.yml` sets `production` explicitly, so
-  a laptop run is never reported as production. The frontend uses Netlify's `CONTEXT`
-  (`production`, `deploy-preview`, ...).
-- **Release.** The commit SHA on both sides: `BACKEND_IMAGE_TAG` for the API (the image has
-  no `.git` to read it from) and Netlify's `COMMIT_REF` for the frontend. An issue then
-  shows which deploy introduced it, and both apps' errors line up per commit.
-
-**What a report leaves out, and why.** The site has no accounts, so no report needs to
-know who the visitor was.
-- No user info, and request headers matching `forwarded`, `-ip`, `remote-`, `via` or
-  `-user` are dropped. Turning off user info alone is not enough: Caddy passes each
-  visitor's IP on in `X-Forwarded-For`, and that header would still be sent.
-- No cookies.
-- No local variables in stack frames. Sentry's built-in denylist hides a variable named
-  `password`, but not a password inside a connection string or a dict, which is how the
-  database driver holds it while connecting. File, line, function and the source lines
-  around each frame are still sent, which is usually enough to find the cause.
-- No location. Sentry works out an approximate location (country and city) from the
-  address each report arrives from, even with all of the above off. Sentry's "Prevent
-  Storing of IP Addresses" setting doesn't stop that, according to its docs. What does is
-  an Advanced Data Scrubbing rule, set in both projects' settings (Security & Privacy), not
-  in code: `[Remove] [Anything] from [$user.geo.**]`. Recreate it there if a project is
-  ever recreated.
-
-`backend/tests/test_monitoring.py` checks the IP header and the local variables against
-events captured in memory, and each test fails if its setting is removed.
-
-Checked on real events in Sentry: no IP address, no IP header, no cookies, 0 of 27 frames
-with variables. Before the location rule, a test event stored "Santa Cruz de Tenerife";
-after it, a new event in each project stored no location.
-
-**The frontend DSN is public.** Like the ArcGIS key, it ends up in the browser. It only
-allows sending events to this project, not reading them.
-
-**Cost:** one backend dependency (`sentry-sdk`) and one frontend dependency
-(`@sentry/angular`, about +100 kB on the main bundle: 3.85 MB to 3.95 MB).
-
-**Alternatives considered:**
-- Logging only (better container logs): no grouping of repeated errors, no alert, and
-  still nothing from the browser.
-- Self-hosted Sentry, or GlitchTip (a lighter Sentry-compatible server): no data leaves
-  our own server, but self-hosted Sentry needs far more memory than the 1 GB droplet, and
-  either one is another service to run, update and back up.
-- Tracing, logs and Session Replay: declined for now. Replay records what visitors do on
-  the page, a privacy cost this project doesn't need. Tracing adds overhead to every
-  request; worth turning on when there is a performance question to answer.
-
-**Next:**
-- Sentry Crons for the EEA, CAMS and backup jobs, so a job that silently stops running
-  raises an alert (today only a job that runs and fails does).
-- Source maps for the frontend: the production build is minified, so its stack traces
-  show one-letter names until source maps are uploaded at build time.
-
 ## 2026-12-07 — Episodes built on unverified EEA data are saved as provisional
 
 **Context:** Detection reads every measurement, including the EEA's `up_to_date` readings,
@@ -1275,7 +1336,8 @@ the ingestion CLI reports to Sentry since the same day.
 bundler put all of them, the ArcGIS map code included, in `main.js`: every visit
 downloaded every page before showing any. The initial bundle was 4.00 MB (824 kB
 compressed), over the 3 MB warning budget for weeks, and the episode header went past
-the 4 MB error budget, which failed the frontend build in CI and on Netlify.
+the 4 MB error budget, which failed the frontend build in CI and on Netlify. The
+2026-11-29 budget entry had already called route lazy-loading overdue.
 
 **Decision:** Each route uses `loadComponent: () => import(...)`, so each page is its
 own chunk, fetched when its route is first opened. The router is set up with

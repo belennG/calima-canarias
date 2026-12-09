@@ -8,6 +8,15 @@
 
 Saharan dust (calima) in the Canary Islands: a catalogue of every episode since 2013,
 and how close the CAMS forecasts came to what the stations measured.
+
+- **PM10** is the concentration of particles smaller than 10 µm in the air, in µg/m³.
+  The islands' air quality stations measure it every hour. A typical day is around 20;
+  during a strong calima it can pass 1,000.
+- **CAMS**, the Copernicus Atmosphere Monitoring Service, is the EU's atmospheric
+  composition service, run by ECMWF. Twice a day it publishes a global forecast, five
+  days ahead, of what is in the air, desert dust included. Its grid is 0.4°, about 40 km:
+  coarse for islands this small, and part of what this project measures.
+
 [`docs/decisions.md`](docs/decisions.md) records the decisions behind what is built,
 with the data that backs each one.
 
@@ -27,8 +36,9 @@ None of them offer:
 
 ## What is built
 
-- **Inicio:** the latest PM10 reading at every station on a map, over the CAMS grid
-  coloured by how often each cell's forecast was right.
+- **Inicio:** the latest PM10 reading at every station, on a map. Underneath, each CAMS
+  grid cell is coloured by how many of its days above 50 µg/m³ the 24-hour forecast
+  caught (low, medium or high).
 - **Historial:** calima days per year since 2013, and every episode as a card with a
   small map of the islands it reached, coloured by each island's peak. Episodes built on
   data the EEA has not validated yet are marked provisional.
@@ -45,8 +55,12 @@ None of them offer:
 Planned, not built yet:
 
 - **Version 2:** the site in English and German too; airport visibility from METAR,
-  compared with PM10; a satellite image layer for each episode; a comparison of the
-  detected episodes with the official MITECO/CSIC record, year by year; GeoServer
+  compared with PM10; episode pages that show the dust itself, not only the stations (a
+  satellite image layer, and CAMS dust over the whole region, day by day); a written case
+  study of the February 2020 episode; flagging PM10 readings from analysers that saturate
+  during extreme episodes (today only readings the EEA marks invalid are left out); a
+  comparison of the detected episodes with the official MITECO/CSIC record, year by
+  year; GeoServer
   publishing stations and episodes as WMS/WFS; the Izaña high-altitude station; a daily
   bulletin written by an LLM, with an automated check that every number in it matches
   the data; email and Telegram alerts.
@@ -101,13 +115,58 @@ here once they are actually ingested, not before.
 backend/        FastAPI app, models, ingestion commands, analysis (see backend/README.md)
 frontend/       Angular app
 ops/            the droplet's crontab and scripts (ingestion lock, memory log), with tests
-docs/           data-sources.md, decisions.md (short ADRs), incidents/ (write-ups)
+docs/           data-sources.md, decisions.md (decision records), incidents/ (write-ups)
 spikes/         the first data exploration (notebooks), before the app existed
 docker-compose.yml
 ```
 
-To run it locally, `docker compose up -d` starts the database and the API; see
-[`backend/README.md`](backend/README.md) for the ingestion commands and migrations.
+## Running it locally
+
+You need Docker, [uv](https://docs.astral.sh/uv/) and Node.js. The data is not in the
+repository (`data/` is in `.gitignore`), so a fresh clone starts with an empty database;
+the steps below fill it.
+
+1. **Settings:** `cp .env.example .env`, then set `POSTGRES_USER`, `POSTGRES_PASSWORD`
+   and `POSTGRES_DB` to any local values, and `ARCGIS_API_KEY` to an
+   [ArcGIS Location Platform](https://location.arcgis.com/) key for the basemap.
+   `CDSAPI_URL` and `CDSAPI_KEY`, from a free Copernicus ADS account, are only needed to
+   download CAMS.
+2. **Database and API:** `docker compose up -d` starts Postgres + PostGIS and the API at
+   http://localhost:8000. Then create the tables:
+   ```bash
+   cd backend && uv run alembic upgrade head
+   ```
+3. **Raw station data:** the notebooks in `spikes/` (`cd spikes && uv run jupyter lab`)
+   produce the files the ingestion reads:
+   - `01_eea_metadata.ipynb`: the EEA station registry;
+   - `02_eea_download.ipynb`: the verified hourly PM10 archive, 2013 onwards;
+   - `03_station_coordinates.ipynb`: station coordinates, from the MITECO station layer
+     (download and unzip it into `data/raw/miteco_stations/` first; the link is in the
+     sources table above).
+4. **Load it**, from `backend/`. Each command is safe to run again:
+   ```bash
+   uv run calima-ingest stations
+   uv run calima-ingest measurements
+   uv run calima-ingest download-measurements-up-to-date
+   uv run calima-ingest measurements-up-to-date
+   uv run calima-ingest detect-episodes
+   ```
+   That fills Inicio's stations and Historial. Loading the verified archive (about 5.5
+   million hourly rows) takes around 10 minutes.
+5. **CAMS, optional and slow:** `uv run calima-ingest download-cams-latest` fetches the
+   last 7 days. The years 2015–2025 come from `spikes/src/spikes/download_cams.py` (run
+   from `spikes/` with `CDSAPI_URL` and `CDSAPI_KEY` exported), which waits hours in the
+   Copernicus queue. Then `uv run calima-ingest cams-forecasts` and
+   `uv run calima-ingest compute-verification` fill Precisión and Inicio's grid.
+6. **Frontend:**
+   ```bash
+   cd frontend && npm install && npm start
+   ```
+   Open http://localhost:4200. It reads `ARCGIS_API_KEY` from the same `.env` and talks to
+   the API on port 8000.
+
+[`backend/README.md`](backend/README.md) lists every ingestion command and how to add a
+migration.
 
 ## Architecture
 
@@ -262,8 +321,9 @@ site feel finished came from me asking for it:
 **On the backend, the data and the operations**, which I am learning with this project,
 it worked more like a teacher: it laid out the options and their trade-offs, I chose, and
 each choice is written down with its reasons in [`docs/decisions.md`](docs/decisions.md).
-I have not worked as a backend developer, so there are surely patterns an experienced
-one would do differently. I would like to hear about them.
+I had not worked as a backend developer or run anything in production before this
+project, so there are surely patterns an experienced engineer would do differently. I
+would like to hear about them.
 
 Throughout, I reviewed the pull requests, ran every production deploy and database
 migration myself, and kept a log of what it got wrong and how each mistake was caught.

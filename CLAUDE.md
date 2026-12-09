@@ -19,21 +19,32 @@ None of them offer:
 2. **Forecast verification**: CAMS predicted X, the stations measured Y. Bias and
    hit rate by lead time (24/48/72 h).
 3. **Impact and clarity**: episodes compared with airport visibility, and health guidance
-   in one clear, accessible, mobile-friendly view (ES / EN / DE).
+   in one clear, accessible, mobile-friendly view (ES / EN / DE). The mobile-friendly
+   view is built; airport visibility, health guidance and EN / DE are phase 2.
 
 ## Scope
 
-### Phase 1: MVP (target: ~2 weeks)
-- [ ] Ingest hourly PM10 from EEA (Canary Islands stations, 2013 to now) into PostGIS
-- [ ] Ingest CAMS global forecasts (surface PM10, dust AOD) and extract them at the
+### Phase 1: MVP (done, December 2026)
+- [x] Ingest hourly PM10 from EEA (Canary Islands stations, 2013 to now) into PostGIS
+- [x] Ingest CAMS global forecasts (surface PM10, dust AOD) and extract them at the
       station locations
-- [ ] Episode detection (versioned, tested) and an episode catalogue
-- [ ] Forecast verification metrics
-- [ ] Frontend pages: Now, History, Episode detail (case study: Feb 2020),
-      Forecast accuracy, Methodology
-- [ ] Docker Compose, GitHub Actions (lint + tests + build), deployed with a public URL
+- [x] Episode detection (versioned, tested) and an episode catalogue
+- [x] Forecast verification metrics
+- [x] Frontend pages: Now, History, Episode detail, Forecast accuracy, Methodology
+- [x] Docker Compose, GitHub Actions (lint + tests + build), deployed with a public URL
 
 ### Phase 2
+- Case study of the February 2020 episode: a written page on the biggest episode in the
+  record, compared with the official MITECO/CSIC report. Moved out of the MVP: the
+  episode page shows its data, but there is no written analysis yet.
+- The site in English and German (i18n), with the language selector María already uses
+  in her other projects.
+- Flag saturated PM10 readings (see Domain notes). Today only the readings the EEA itself
+  marks invalid are stored as missing.
+- Episode pages that show the dust itself: CAMS dust over the whole region, day by day,
+  under the station readings (with the satellite layer below).
+- A second daily CAMS download in the afternoon, so a run the ADS publishes late is
+  recovered the same day instead of the next.
 - GeoServer publishing stations and episodes as OGC services (WMS / WFS). Moved out of
   the MVP: the frontend already gets everything it needs as GeoJSON straight from the
   API, consumed client-side via ArcGIS `FeatureLayer`/`GeoJSONLayer` - no OGC service
@@ -49,7 +60,7 @@ None of them offer:
   Every message says it is not an official warning and links to AEMET / Gobierno de Canarias.
 - Izaña station (AEMET, ~2,370 m), via AERONET: no EEA station measures above the marine
   boundary layer, so dust passing at altitude without reaching the surface is invisible
-  to the rest of the network. Found during the spike (see `notes/diario.md`).
+  to the rest of the network. Found during the spike.
 
 ### Phase 3
 - Ocean chlorophyll (Copernicus Marine ocean colour) before vs after big episodes,
@@ -57,14 +68,16 @@ None of them offer:
 - Optional second dust model (MONARCH, WMO Barcelona Dust Regional Center) if its
   archive is accessible.
 
-## Data sources (verify each in the first spike)
+## Data sources
+
+Access notes, gotchas and licences for each one are in `docs/data-sources.md`.
 
 | Source | What | Access | Notes |
 |---|---|---|---|
-| EEA Air Quality Download Service | Hourly PM10 per station, verified data 2013 to now | API, Parquet | Python lib `airbase` may help. Filter Canary Islands stations by coordinates. |
+| EEA Air Quality Download Service | Hourly PM10 per station, verified data 2013 to now, plus the up-to-date feed for recent hours | API, Parquet | Canary Islands stations filtered from the EEA registry. |
 | CAMS global atmospheric composition forecasts | 5-day forecasts, 00 and 12 UTC runs, 0.4° grid (~40 km), 2015 to now | Atmosphere Data Store (ADS), `cdsapi` | Free ADS account; key in `.env`. |
 | CAMS reanalysis (EAC4) | Consistent model history since 2003 | ADS | Optional context for longer trends. |
-| Gobierno de Canarias air quality network | Real-time data, ICA health index | Website + data download | For the "Now" page and health messages. |
+| Gobierno de Canarias air quality network | Real-time data, ICA health index | Website + data download | Not read directly: its stations report to the EEA, and the Now page uses the EEA up-to-date feed. The ICA health index is phase 2. |
 | METAR (phase 2) | Airport visibility, weather codes (DU, HZ...) | e.g. Iowa Environmental Mesonet archive | GCXO, GCTS, GCLP, GCRR, GCFV, GCLA, GCHI, GCGM. |
 | WMO Barcelona Dust Regional Center (phase 3) | MONARCH dust forecasts | THREDDS | Archive access may be limited to met services. Check before planning on it. |
 
@@ -72,12 +85,13 @@ None of them offer:
 - The CAMS **European regional** product (0.1°) covers 25°W–45°E, 30°N–72°N.
   The Canary Islands (~27.6–29.4°N) are **outside** it, so we use the **global** product.
 - 0.4° is coarse for small islands: one grid cell can cover a whole island plus sea,
-  and the Teide orography is not resolved. Interpolate to station coordinates
-  (nearest / bilinear, decide and document) and expect biases. Explaining this is
-  part of the result, not a bug.
+  and the Teide orography is not resolved. Each station takes the value of its nearest
+  grid cell (decided over bilinear, see `docs/decisions.md`), and biases are expected.
+  Explaining this is part of the result, not a bug.
 - Download only what we need: bbox around the islands (approx. 27–30°N, 19–13°W),
-  surface PM10 and dust AOD 550 nm, 00 UTC run, lead times 0–72 h. Download month by
-  month in a background job; ADS requests are queued and can be slow.
+  surface PM10 and dust AOD 550 nm, 00 UTC run, lead times 0–72 h. The history was
+  downloaded in half-year requests (the ADS caps each request's cost); new runs come
+  from a daily cron. ADS requests are queued and can be slow.
 - CAMS upgrades its model about once a year. Report verification per year so we can
   see whether forecasts improved.
 - Time windows: **trends from 2013** (stations), **forecast verification from 2015** (CAMS).
@@ -88,11 +102,15 @@ None of them offer:
   (light blocked by particles in the whole air column), not ground-level PM10.
 - PM10 reference values: EU daily limit 50 µg/m³; WHO 2021 daily guideline 45 µg/m³.
 - During extreme episodes PM10 analysers can **saturate** for hours. Flag saturated,
-  missing and suspicious values instead of showing them as real numbers.
+  missing and suspicious values instead of showing them as real numbers. Not done yet:
+  readings the EEA marks invalid are stored as missing, but saturation is not detected
+  (phase 2).
 - An "episode" is a definition we choose: make it explicit, configurable and versioned.
   First version: a day where the daily mean PM10 is above the threshold at N or more
-  stations on the same island. Refine later (e.g. use CAMS dust fraction to separate
-  dust from local pollution). Document every change in `docs/decisions.md`.
+  stations on the same island (v1: 50 µg/m³ at half of the island's stations, see
+  "Episode definition v1" in `docs/decisions.md`). Refine later (e.g. use CAMS dust
+  fraction to separate dust from local pollution). Document every change in
+  `docs/decisions.md`.
 - Verification metrics: bias, MAE, and for "PM10 > 50" events: probability of detection
   (POD) and false alarm ratio (FAR), by lead time and by year.
 
@@ -108,21 +126,27 @@ None of them offer:
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy + Alembic, PostgreSQL 16 + PostGIS
 - **Ingestion:** CLI commands (Typer), run on a schedule. They must be **idempotent**
-  (running twice does not duplicate data) and retry on network errors.
-- **Analysis:** pandas / xarray for CAMS NetCDF and GRIB files
-- **GIS:** GeoServer publishing PostGIS tables as OGC WMS / WFS
+  (running twice does not duplicate data) and survive network errors: the next scheduled
+  run picks up what a failed one missed.
+- **Analysis:** pandas / xarray for CAMS NetCDF files
+- **GIS:** PostGIS stores the station locations; the API serves GeoJSON. GeoServer
+  (OGC WMS / WFS) is phase 2.
 - **Frontend:** Angular (latest, standalone components, signals), TypeScript,
-  **ArcGIS Maps SDK for JavaScript** for maps (consuming our GeoServer / GeoJSON layers),
-  Vega-Lite for charts, i18n ES / EN / DE
-- **Infra:** Docker Compose (db, api, geoserver, frontend), GitHub Actions (ruff, pytest,
-  frontend lint/test/build, deploy), `/health` endpoint
+  **ArcGIS Maps SDK for JavaScript** for maps (consuming GeoJSON from our API), charts
+  drawn as SVG components (Vega-Lite was considered and dropped, see
+  `docs/decisions.md`). Spanish only for now; EN / DE are phase 2.
+- **Infra:** Docker Compose on one DigitalOcean droplet (db, api, and Caddy for HTTPS),
+  frontend on Netlify. GitHub Actions: ruff, pytest, ops script tests, frontend test +
+  build, and the backend image pushed to GHCR. Deploys are run by hand with
+  `ops/deploy.sh <sha>`. `/health` endpoint.
 
 ```
 backend/        FastAPI app, models, ingestion commands, analysis
 frontend/       Angular app
-geoserver/      GeoServer config (workspaces, layers, styles)
-docs/           data-sources.md, decisions.md (short ADRs), screenshots
-docker-compose.yml
+ops/            the droplet's crontab and scripts, with tests
+docs/           data-sources.md, decisions.md (decision records), incidents/
+spikes/         the first data exploration (notebooks), before the app existed
+docker-compose.yml, docker-compose.prod.yml, Caddyfile
 ```
 
 ### Secrets and keys
@@ -151,6 +175,6 @@ SQL, GIS and DevOps through this project, so:
 - When you get something wrong and we catch it, add a line to `notes/ai-workflow.md`
   (what happened, how we caught it). It is private, like the rest of `notes/`.
 - Code, comments and docs in **English**.
-- **End of session:** update `notes/diario.md` with the day's steps, new concepts
-  (glossary), snippets, and errors with their lesson. `notes/` is personal and
-  gitignored.
+- **End of session:** write the day's diary in `notes/` (one file per day, e.g.
+  `notes/08-dic.md`) with the day's steps, new concepts (glossary), snippets, and errors
+  with their lesson. `notes/` is personal and gitignored.

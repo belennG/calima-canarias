@@ -25,26 +25,13 @@ from pathlib import Path
 
 import pandas as pd
 
+from calima_api.islands import ISLAND_CENTROIDS
 from calima_api.models import Island, StationArea, StationType
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SAMPLINGPOINTS_CSV = REPO_ROOT / "data" / "raw" / "canarias_pm10_samplingpoints.csv"
 COORDINATES_CSV = REPO_ROOT / "data" / "processed" / "canarias_station_coordinates.csv"
 MEASUREMENTS_GLOB = str(REPO_ROOT / "data" / "raw" / "eea_pm10" / "*.parquet")
-
-# Used to assign each station to its nearest island. The islands are tens of
-# kilometres apart, so nearest-centroid is unambiguous - verified against every
-# station name in canarias_station_coordinates.csv (e.g. "ARRECIFE" -> lanzarote,
-# "SS GOMERA" -> la_gomera).
-ISLAND_CENTROIDS: dict[Island, tuple[float, float]] = {
-    Island.TENERIFE: (28.27, -16.60),
-    Island.GRAN_CANARIA: (27.95, -15.59),
-    Island.LANZAROTE: (29.04, -13.64),
-    Island.FUERTEVENTURA: (28.40, -14.00),
-    Island.LA_PALMA: (28.68, -17.84),
-    Island.LA_GOMERA: (28.11, -17.21),
-    Island.EL_HIERRO: (27.75, -17.99),
-}
 
 # `canarias_station_coordinates.csv` has no row at all for municipality 38024 (Los
 # Llanos de Aridane, La Palma), so there is no sibling station to fall back to there

@@ -25,7 +25,7 @@ from sqlalchemy import Date, cast, delete, func, select
 from sqlalchemy.orm import Session
 
 from calima_api.daily_means import PM10_DAILY_LIMIT, daily_means_statement
-from calima_api.ingestion.stations import ISLAND_CENTROIDS
+from calima_api.islands import ISLAND_CENTROIDS
 from calima_api.models import (
     Dataset,
     DataStatus,
@@ -342,15 +342,18 @@ def detect_episodes(session: Session) -> list[dict]:
     episodes = merge_into_episodes(qualifying)
     unverified = unverified_island_days(session)
 
-    return [
-        {
-            "start_date": min(start for start, _ in island_ranges.values()),
-            "end_date": max(end for _, end in island_ranges.values()),
-            "peak_value": _peak(island_ranges, means)[0],
-            "peak_station_code": _peak(island_ranges, means)[1],
-            "islands": island_ranges,
-            "island_peaks": _island_peaks(island_ranges, means),
-            "data_status": _data_status(island_ranges, unverified),
-        }
-        for island_ranges in episodes
-    ]
+    detected = []
+    for island_ranges in episodes:
+        peak_value, peak_station_code = _peak(island_ranges, means)
+        detected.append(
+            {
+                "start_date": min(start for start, _ in island_ranges.values()),
+                "end_date": max(end for _, end in island_ranges.values()),
+                "peak_value": peak_value,
+                "peak_station_code": peak_station_code,
+                "islands": island_ranges,
+                "island_peaks": _island_peaks(island_ranges, means),
+                "data_status": _data_status(island_ranges, unverified),
+            }
+        )
+    return detected

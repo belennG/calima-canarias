@@ -24,14 +24,18 @@ STALE_AFTER = timedelta(days=7)
 def pm10_level(value: float) -> str:
     """Plain-language reading of a PM10 value, for the popup - same boundaries as the Now
     page's color scale (docs/decisions.md): the historical median, the WHO daily
-    guideline, and the EU daily limit, not arbitrary cutoffs."""
+    guideline, and the EU daily limit, not arbitrary cutoffs.
+
+    The value is one hour's reading, while the WHO and EU limits apply to a day's mean,
+    so the level does not say a limit was exceeded: the popup explains it instead.
+    """
     if value < 20:
         return "bajo"
     if value < 45:
         return "moderado"
     if value < 50:
-        return "elevado (cerca del límite diario de la UE)"
-    return "alto (supera el límite diario de la UE)"
+        return "elevado"
+    return "alto"
 
 
 def station_to_feature(station: Station, longitude: float, latitude: float) -> dict:

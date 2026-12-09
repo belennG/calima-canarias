@@ -51,6 +51,13 @@ class DataStatus(str, Enum):
 
 
 class Station(Base):
+    """One row per station with measurements.
+
+    The EEA registry and the MITECO layer that fill in a station's details do not list
+    all of them, so the fields those sources can miss are nullable rather than guessed:
+    see "Stations ingestion" in docs/decisions.md.
+    """
+
     __tablename__ = "stations"
 
     station_code: Mapped[str] = mapped_column(primary_key=True)

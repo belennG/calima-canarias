@@ -176,15 +176,17 @@ export class Now implements AfterViewInit, OnDestroy {
       // No grid this time - the stations below still work on their own.
     }
 
-    // start_utc and dataset are shown as-is (ISO timestamp, "verified"/"up_to_date") so a
-    // station whose last reading is old or unverified is never mistaken for a live one -
-    // see docs/decisions.md on the up-to-date feed and its gaps.
+    // The reading's time and its dataset ("verified"/"up_to_date") are shown so a station
+    // whose last reading is old or unverified is never mistaken for a live one - see
+    // docs/decisions.md on the up-to-date feed and its gaps. The value is one hour's
+    // reading, and the limits on the legend apply to a day's mean, so the popup says so.
     const popupTemplate = {
       title: 'Estación de medición {name}',
       content:
         'Última medición: {start_utc_label} UTC<br>' +
         'Valor PM10: {value} µg/m³ ({level})<br>' +
-        '<span style="font-size:0.85em;color:#666">Dato {dataset}</span>',
+        '<span style="font-size:0.85em;color:#666">Dato {dataset}. Es el valor de una hora: ' +
+        'los límites de la OMS (45) y la UE (50) se aplican a la media del día.</span>',
     };
 
     // Two layers over the same Blob URL, split by `stale` (docs/decisions.md): a station

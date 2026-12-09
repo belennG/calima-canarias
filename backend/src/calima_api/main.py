@@ -12,7 +12,7 @@ init_sentry()
 app = FastAPI(
     title="Calima API",
     description="Backend for Calima Canarias App",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # CORS_ORIGINS is comma-separated so the deployed frontend's origin can be added via
@@ -30,9 +30,7 @@ app.include_router(episodes.router, prefix="/api/v1")
 app.include_router(episode_measurements.router, prefix="/api/v1")
 app.include_router(verification.router, prefix="/api/v1")
 
+
 @app.get("/health")
-def health_check():
-    return {
-        "status": "ok",
-        "message": "API works"
-    }
+def health_check() -> dict:
+    return {"status": "ok", "message": "API works"}

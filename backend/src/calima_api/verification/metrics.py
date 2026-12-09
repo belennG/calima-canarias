@@ -11,9 +11,9 @@ one full day, starting at that lead time from the run (e.g. 24h bucket = lead ti
 points, because CAMS is only downloaded out to a 72h lead (see docs/decisions.md) - its
 numbers rest on much less data than the 24h/48h buckets, documented rather than hidden.
 
-PM10_EVENT_THRESHOLD matches the episode definition's own threshold (50 ug/m3), so
-"did CAMS call a dust day correctly" (POD/FAR) uses the same definition of "dust day"
-as the rest of the project - not a second, different threshold invented just for this.
+The observed side uses the same daily means and the same 50 ug/m3 limit as episode
+detection (both from daily_means.py), so "did CAMS call a dust day correctly" (POD/FAR)
+uses the project's one definition of a dust day, not a second one made up for this.
 """
 
 from collections import defaultdict
@@ -22,11 +22,10 @@ from datetime import date
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session
 
-from calima_api.models import CamsForecast, Measurement, Station
+from calima_api.daily_means import PM10_DAILY_LIMIT, daily_means_statement
+from calima_api.models import CamsForecast, Station
 
-PM10_EVENT_THRESHOLD = 50.0
 LEAD_TIMES_TO_REPORT = [24, 48, 72]
-MIN_VALID_HOURS = 18  # same daily-mean coverage rule as episode detection
 
 # CAMS's own grid spacing (see ingestion/cams.py) - the same 0.4-degree points its nearest
 # grid cell lookup picks from, confirmed against a downloaded NetCDF file's own coordinate
@@ -51,15 +50,9 @@ def daily_forecast_means(session: Session, lead_time_hours: int) -> dict[tuple[s
 
 
 def daily_observed_means(session: Session) -> dict[tuple[str, date], float]:
-    """Measured daily mean per (station, day), only days with >= MIN_VALID_HOURS valid readings."""
-    day = cast(Measurement.start_utc, Date)
-    statement = (
-        select(Measurement.station_code, day.label("day"), func.avg(Measurement.value))
-        .where(Measurement.value.is_not(None))
-        .group_by(Measurement.station_code, day)
-        .having(func.count(Measurement.value) >= MIN_VALID_HOURS)
-    )
-    return {(station_code, day): mean for station_code, day, mean in session.execute(statement).all()}
+    """Measured daily mean per (station, day), from the shared daily rule (daily_means.py)."""
+    rows = session.execute(daily_means_statement()).all()
+    return {(station_code, day): mean for station_code, day, mean in rows}
 
 
 def daily_forecast_vs_observed(
@@ -143,20 +136,20 @@ def mean_absolute_error(rows: list[Row]) -> float:
 
 
 def probability_of_detection(rows: list[Row]) -> float:
-    """Of the days PM10_EVENT_THRESHOLD was really exceeded, the fraction CAMS predicted too."""
-    observed_events = [row for row in rows if row[3] > PM10_EVENT_THRESHOLD]
+    """Of the days PM10_DAILY_LIMIT was really exceeded, the fraction CAMS predicted too."""
+    observed_events = [row for row in rows if row[3] > PM10_DAILY_LIMIT]
     if not observed_events:
         return float("nan")
-    hits = [row for row in observed_events if row[2] > PM10_EVENT_THRESHOLD]
+    hits = [row for row in observed_events if row[2] > PM10_DAILY_LIMIT]
     return len(hits) / len(observed_events)
 
 
 def false_alarm_ratio(rows: list[Row]) -> float:
     """Of the days CAMS predicted an exceedance, the fraction that did not really happen."""
-    predicted_events = [row for row in rows if row[2] > PM10_EVENT_THRESHOLD]
+    predicted_events = [row for row in rows if row[2] > PM10_DAILY_LIMIT]
     if not predicted_events:
         return float("nan")
-    false_alarms = [row for row in predicted_events if row[3] <= PM10_EVENT_THRESHOLD]
+    false_alarms = [row for row in predicted_events if row[3] <= PM10_DAILY_LIMIT]
     return len(false_alarms) / len(predicted_events)
 
 

@@ -20,6 +20,7 @@ By topic; the entries themselves are in date order.
 - [Backfilling `altitude_m` from Open-Elevation](#2026-11-26--backfilling-altitude_m-from-open-elevation) (2026-11-26)
 - [Measurements ingestion: dataset tag, batching, and the file-overlap finding](#2026-11-27--measurements-ingestion-dataset-tag-batching-and-the-file-overlap-finding) (2026-11-27)
 - [`episode_islands`: one episode can span several islands](#2026-11-27--episode_islands-one-episode-can-span-several-islands) (2026-11-27)
+- [`official_episodes` dropped: no code used it](#2026-12-09--official_episodes-dropped-no-code-used-it) (2026-12-09)
 - [Ingesting EEA's up-to-date feed for the Now page](#2026-11-29--ingesting-eeas-up-to-date-feed-for-the-now-page) (2026-11-29)
 - [The hourly EEA job upserts only recent rows, not the whole year](#2026-12-04--the-hourly-eea-job-upserts-only-recent-rows-not-the-whole-year) (2026-12-04)
 
@@ -28,6 +29,7 @@ By topic; the entries themselves are in date order.
 - [Episode definition v1](#episode-definition-v1)
 - [Episodes built on unverified EEA data are saved as provisional](#2026-12-07--episodes-built-on-unverified-eea-data-are-saved-as-provisional) (2026-12-07)
 - [Detection runs daily and keeps each episode's id](#2026-12-07--detection-runs-daily-and-keeps-each-episodes-id) (2026-12-07)
+- [One daily-mean rule for detection, verification and the episode map](#2026-12-09--one-daily-mean-rule-for-detection-verification-and-the-episode-map) (2026-12-09)
 
 **CAMS and forecast verification**
 
@@ -126,7 +128,8 @@ parse reliably with a generic script — columns do not align at fixed character
 positions, and a cell can hold one to three day ranges. For the MVP we hand-enter the
 relevant Canarias ranges (starting with February 2020). A general PDF-table parser for
 all available years (2013–2025) is a phase-2 task if we end up needing full automated
-validation.
+validation. *(The table was never filled and was dropped: see "`official_episodes`
+dropped", 2026-12-09.)*
 
 ## 2026-11-26 — Enums for closed-set columns, and a new `stations.station_area`
 
@@ -360,6 +363,16 @@ apart from local pollution (see the "Domain notes" refinement already planned: u
 CAMS's dust fraction). Not fixed now - documented so the Historial page's low-peak,
 single-island rows are not mistaken for a real archipelago-wide calima day.
 
+**Known limitation, found 2026-12-09: N counts every station the island has ever had,
+not the ones that reported that day.** The network changes over the years, and on any
+day some stations are down. Gran Canaria has had 17 stations (N = 9), but on average
+11.7 of them have a valid daily mean on a given day, so in practice a day needs 70% to
+86% of the reporting stations above 50, depending on the year (86% in 2022). Tenerife
+(22 stations, N = 11, about 19 reporting) is less affected. The calima days per year in
+Historial therefore depend partly on how many stations worked each year. Planned as v2
+of the definition: N as half the stations with a valid daily mean that day, with a
+minimum number of reporting stations.
+
 ## 2026-11-27 — Forecast verification: daily means, and how a "lead time" maps to a day
 
 **Decision:** bias, MAE, POD and FAR compare CAMS against stations at **daily-mean**
@@ -496,8 +509,8 @@ downloads all of them regardless of which page they open - including the ~700 kB
 transfer size that `@arcgis/core` and its Popup/Legend/Time Bar widgets add. Raising the
 budget twice in two days is a sign this is no longer a "nice to have": lazy-loading each
 route (Angular's `loadComponent`) should be the next infra task, before a third page adds
-to this same number again. *(Done on 2026-12-08, see the last entry: pages are
-lazy-loaded.)*
+to this same number again. *(Done: see "Pages are lazy-loaded, and the rest preloaded
+after the first", 2026-12-08.)*
 
 ## 2026-11-29 — The Now page needs its own color scale, not episode detail's
 
@@ -1355,3 +1368,41 @@ link straight to an episode, say) is the page that loads first.
   the episode page.
 - **Preload on hover or when a link is visible** (e.g. `ngx-quicklink`): downloads
   less, but it is a new dependency for a five-page site.
+
+## 2026-12-09 — `official_episodes` dropped: no code used it
+
+**Context:** `official_episodes` and its `DustType` enum were created on 2026-11-26 to
+hold episode dates from the MITECO/CSIC annual reports, so our own detection could be
+checked against the published record. No rows were ever entered, and no code read or
+wrote the table: the February 2020 check was done by reading the report itself (see the
+2026-11-26 entry).
+
+**Decision:** remove the model and the enum, and drop the table and its `dusttype` type
+in a migration. The comparison with the MITECO/CSIC record stays in phase 2, and the
+table it needs will be designed then, together with the code that fills it.
+
+**Alternative considered:** keep the table with a comment saying it is not filled yet.
+It costs nothing to keep, but a schema with an empty table that nothing uses reads as a
+feature that exists, and the README diagram showed it as one.
+
+## 2026-12-09 — One daily-mean rule for detection, verification and the episode map
+
+**Context:** three places turn hourly readings into daily means: episode detection,
+forecast verification, and `GET /episodes/{id}/measurements`, which feeds the episode
+map. Detection and verification each had their own copy of the query, of the 18-hour
+rule and of the 50 ug/m3 limit. The episode map had no 18-hour rule at all, so it showed
+555 station-days averaged from fewer hours, and 13 of them were higher than the
+episode's own peak.
+
+**Decision:** one module, `daily_means.py`, holds `MIN_VALID_HOURS`, `PM10_DAILY_LIMIT`
+and the daily-mean query, and all three import it. Checked against the local database
+before and after: the same 257 episodes and the same verification metrics; the daily
+means differ only in the 15th decimal place on 5 of 230,785 station-days, from Postgres
+summing in a different order. The episode map lost the 555 short days and nothing else.
+
+**Still open:** the map shows every station of the episode's islands for the whole
+episode, while each island's peak only counts that island's own dates. So on 9
+station-days the map still shows a value above the episode's peak: one station on an
+island that did not qualify that day (e.g. Fuerteventura, 2021-08-17, 213 ug/m3, in an
+episode whose peak is 174). Not changed: whether the map should follow each island's
+own dates is a design question, not a bug.

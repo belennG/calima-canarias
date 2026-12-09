@@ -32,8 +32,8 @@ from calima_api.models import CamsForecast, Dataset, Measurement, Station
 from calima_api.monitoring import init_sentry
 from calima_api.verification.store import compute_and_store_all
 
-# Keeps each INSERT's bind-parameter count well under Postgres's limit (5 columns x
-# 5000 rows = 25000 params per statement).
+# Keeps each INSERT's bind-parameter count well under Postgres's limit of 65,535 (at
+# most 6 columns x 5000 rows = 30,000 params per statement).
 BATCH_SIZE = 5000
 
 app = typer.Typer()
@@ -111,6 +111,20 @@ def _upsert_measurements(session: Session, rows: list[dict]) -> None:
             # way round (see docs/decisions.md): an up-to-date row may overwrite an
             # empty slot or another up-to-date row, but not a verified one.
             where=(Measurement.dataset != Dataset.VERIFIED) | (stmt.excluded.dataset == Dataset.VERIFIED),
+        )
+        session.execute(stmt)
+
+
+def _upsert_cams_forecasts(session: Session, rows: list[dict]) -> None:
+    for batch in itertools.batched(rows, BATCH_SIZE):
+        stmt = insert(CamsForecast).values(list(batch))
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["station_code", "run_time", "lead_time_hours"],
+            set_={
+                "valid_time": stmt.excluded.valid_time,
+                "pm10_forecast_ugm3": stmt.excluded.pm10_forecast_ugm3,
+                "dust_aod_550": stmt.excluded.dust_aod_550,
+            },
         )
         session.execute(stmt)
 
@@ -208,17 +222,7 @@ def ingest_cams_forecasts() -> None:
             file_rows = 0
             for station_code, latitude, longitude in stations:
                 rows = extract_station_forecasts(dataset, station_code, latitude, longitude)
-                for batch in itertools.batched(rows, BATCH_SIZE):
-                    stmt = insert(CamsForecast).values(list(batch))
-                    stmt = stmt.on_conflict_do_update(
-                        index_elements=["station_code", "run_time", "lead_time_hours"],
-                        set_={
-                            "valid_time": stmt.excluded.valid_time,
-                            "pm10_forecast_ugm3": stmt.excluded.pm10_forecast_ugm3,
-                            "dust_aod_550": stmt.excluded.dust_aod_550,
-                        },
-                    )
-                    session.execute(stmt)
+                _upsert_cams_forecasts(session, rows)
                 file_rows += len(rows)
             session.commit()
             total_rows += file_rows
@@ -235,7 +239,6 @@ def run_detect_episodes() -> None:
         saved = save_episodes(session, episodes)
 
     logger.info("Saved %d episodes", saved)
-
 
 
 @app.command("compute-verification")

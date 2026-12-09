@@ -2,7 +2,7 @@
 GET /stations/current: each station's latest PM10 reading, for the Now page.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, true
@@ -10,34 +10,39 @@ from sqlalchemy.orm import Session
 
 from calima_api.database import get_db
 from calima_api.models import Dataset, Measurement, Station
+from calima_api.routers.geojson import feature_collection, point_feature
 
 router = APIRouter()
 
 # How old a station's latest reading has to be before the Now page flags it as stale.
-# 7 days, not "since the last ingest run": up-to-date ingestion is manual/unscheduled so
-# far (see docs/decisions.md), and a few quiet days between runs should not falsely flag
-# every station - only ones that have genuinely stopped reporting.
+# 7 days, not "since the last ingest run": the up-to-date feed is ingested every hour,
+# but a station can go quiet for a few days (maintenance, a late upload to the EEA)
+# without having stopped reporting. Only those that have are flagged.
 STALE_AFTER = timedelta(days=7)
 
 
 def pm10_level(value: float) -> str:
     """Plain-language reading of a PM10 value, for the popup - same boundaries as the Now
     page's color scale (docs/decisions.md): the historical median, the WHO daily
-    guideline, and the EU daily limit, not arbitrary cutoffs."""
+    guideline, and the EU daily limit, not arbitrary cutoffs.
+
+    The value is one hour's reading, while the WHO and EU limits apply to a day's mean,
+    so the level does not say a limit was exceeded: the popup explains it instead.
+    """
     if value < 20:
         return "bajo"
     if value < 45:
         return "moderado"
     if value < 50:
-        return "elevado (cerca del límite diario de la UE)"
-    return "alto (supera el límite diario de la UE)"
+        return "elevado"
+    return "alto"
 
 
 def station_to_feature(station: Station, longitude: float, latitude: float) -> dict:
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-        "properties": {
+    return point_feature(
+        longitude,
+        latitude,
+        {
             "station_code": station.station_code,
             "eea_code": station.eea_code,
             "name": station.name,
@@ -46,7 +51,7 @@ def station_to_feature(station: Station, longitude: float, latitude: float) -> d
             "station_type": station.station_type.value if station.station_type else None,
             "station_area": station.station_area.value if station.station_area else None,
         },
-    }
+    )
 
 
 def current_station_to_feature(
@@ -58,10 +63,10 @@ def current_station_to_feature(
     dataset: Dataset,
     now: datetime,
 ) -> dict:
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-        "properties": {
+    return point_feature(
+        longitude,
+        latitude,
+        {
             "station_code": station.station_code,
             "name": station.name,
             "island": station.island.value,
@@ -79,7 +84,7 @@ def current_station_to_feature(
             # coloring an old reading as if it were current (docs/decisions.md).
             "stale": int(now - start_utc > STALE_AFTER),
         },
-    }
+    )
 
 
 @router.get("/stations")
@@ -87,10 +92,7 @@ def list_stations(db: Session = Depends(get_db)) -> dict:
     rows = db.execute(
         select(Station, func.ST_X(Station.location), func.ST_Y(Station.location))
     ).all()
-    return {
-        "type": "FeatureCollection",
-        "features": [station_to_feature(station, lon, lat) for station, lon, lat in rows],
-    }
+    return feature_collection([station_to_feature(station, lon, lat) for station, lon, lat in rows])
 
 
 @router.get("/stations/current")
@@ -124,11 +126,11 @@ def list_stations_current(db: Session = Depends(get_db)) -> dict:
         ).join(latest_measurement, true())
     ).all()
 
-    now = datetime.utcnow()  # naive, like start_utc: this column has no timezone, see models.py
-    return {
-        "type": "FeatureCollection",
-        "features": [
+    # Naive UTC, like start_utc: that column has no timezone (see models.py).
+    now = datetime.now(UTC).replace(tzinfo=None)
+    return feature_collection(
+        [
             current_station_to_feature(station, lon, lat, start_utc, value, dataset, now)
             for station, lon, lat, start_utc, value, dataset in rows
-        ],
-    }
+        ]
+    )

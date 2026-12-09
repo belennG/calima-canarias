@@ -10,16 +10,17 @@ def test_nearest_island_matches_known_towns():
     assert nearest_island(28.455375, -16.276750) == Island.TENERIFE  # Sta Cruz de Tenerife
 
 
-def test_build_station_prefers_samplingpoint_metadata():
+def test_build_station_takes_metadata_from_samplingpoint_and_coordinates_from_csv():
+    # Latitude/Longitude are empty in every row of the real samplingpoints CSV.
     sampling_point = {
-        "Latitude": "27.897639",
-        "Longitude": "-15.445028",
+        "Latitude": "",
+        "Longitude": "",
         "Altitude": "150",
         "AirQualityStationEoICode": "ES1745A",
         "AirQualityStationType": "background",
         "AirQualityStationArea": "rural-regional",
     }
-    coordinate = {"LATITUD_G": "0", "LONGITUD_G": "0", "COD_ESTACI": "ES1745A", "NOMBRE": "AGÜIMES"}
+    coordinate = {"LATITUD_G": "27.897639", "LONGITUD_G": "-15.445028", "COD_ESTACI": "ES1745A", "NOMBRE": "AGÜIMES"}
 
     station = build_station("35002001", sampling_point, coordinate)
 
@@ -66,15 +67,15 @@ def test_build_station_uses_hardcoded_fallback_when_municipality_has_no_sibling_
 
 def test_build_station_name_falls_back_to_eea_code_without_coordinates_csv():
     sampling_point = {
-        "Latitude": "28.1",
-        "Longitude": "-15.4",
+        "Latitude": "",
+        "Longitude": "",
         "Altitude": "10",
         "AirQualityStationEoICode": "ES9999A",
         "AirQualityStationType": "",
         "AirQualityStationArea": "",
     }
 
-    station = build_station("35099999", sampling_point, coordinate=None)
+    station = build_station("35099999", sampling_point, coordinate=None, sibling_coordinate=(28.1, -15.4))
 
     assert station["name"] == "ES9999A"
     assert station["station_type"] is None

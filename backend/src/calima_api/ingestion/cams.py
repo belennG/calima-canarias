@@ -1,9 +1,10 @@
 """Loads CAMS global forecasts (PM10, dust AOD) at each station's nearest grid cell.
 
-CAMS download zips (see spikes/download_cams.py) each hold one NetCDF file with pm10
-(kg/m3) and duaod550 on a 0.4-degree lat/lon grid, indexed by forecast_reference_time
-(the 00 UTC run date) and forecast_period (lead time, 0-72h in 3h steps). valid_time
-(reference_time + period) is the real-world moment the forecast is about.
+CAMS download zips (see spikes/src/spikes/download_cams.py and ingestion/cams_download.py)
+each hold one NetCDF file with pm10 (kg/m3) and duaod550 on a 0.4-degree lat/lon grid,
+indexed by forecast_reference_time (the 00 UTC run date) and forecast_period (lead time,
+0-72h in 3h steps). valid_time (reference_time + period) is the real-world moment the
+forecast is about.
 
 Interpolation: nearest grid cell, not bilinear - see docs/decisions.md. The islands are
 small relative to the 0.4-degree grid, and a neighbouring cell can be open ocean;

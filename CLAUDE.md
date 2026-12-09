@@ -45,6 +45,16 @@ None of them offer:
   under the station readings (with the satellite layer below).
 - A second daily CAMS download in the afternoon, so a run the ADS publishes late is
   recovered the same day instead of the next.
+- Episode definition v2: N counted among the stations that reported that day, not every
+  station the island has ever had. Gran Canaria has had 17 stations, but about 12 report
+  on a given day, so v1's N = 9 asks for 70–86% of them depending on the year, not half.
+  A new `definition_version`; see "Episode definition v1" in `docs/decisions.md`.
+- `calima-ingest stations` reads its files from `DATA_DIR`, like the other ingestion
+  commands, so it can run on the droplet. Today it only runs from a full checkout, so a
+  station that appears in the EEA feed cannot be added in production.
+- The daily CAMS job processes only the newest runs, not every file downloaded so far.
+  Today `cams-forecasts` re-reads every zip on disk, one more each day: the same problem
+  the hourly EEA job had until 2026-12-04.
 - GeoServer publishing stations and episodes as OGC services (WMS / WFS). Moved out of
   the MVP: the frontend already gets everything it needs as GeoJSON straight from the
   API, consumed client-side via ArcGIS `FeatureLayer`/`GeoJSONLayer` - no OGC service

@@ -59,11 +59,12 @@ Planned, not built yet:
   satellite image layer, and CAMS dust over the whole region, day by day); a written case
   study of the February 2020 episode; flagging PM10 readings from analysers that saturate
   during extreme episodes (today only readings the EEA marks invalid are left out); a
-  comparison of the detected episodes with the official MITECO/CSIC record, year by
-  year; GeoServer
-  publishing stations and episodes as WMS/WFS; the Izaña high-altitude station; a daily
-  bulletin written by an LLM, with an automated check that every number in it matches
-  the data; email and Telegram alerts.
+  second episode definition that counts only the stations that reported each day (see
+  "Episode definition v1" in `docs/decisions.md`); a comparison of the detected episodes
+  with the official MITECO/CSIC record, year by year; GeoServer publishing stations and
+  episodes as WMS/WFS; the Izaña high-altitude station; a daily bulletin written by an
+  LLM, with an automated check that every number in it matches the data; email and
+  Telegram alerts.
 - **Version 3:** ocean chlorophyll before and after big episodes; a second dust model
   (MONARCH) if its archive is accessible.
 
@@ -101,7 +102,6 @@ continent-scale study can start to.
 | Gobierno de Canarias air quality network | The regional network whose stations report to the EEA | Gobierno de Canarias |
 | [ArcGIS Maps SDK for JavaScript](https://developers.arcgis.com/) | Map rendering (basemap + station layer) | Powered by Esri |
 | [Phosphor Icons](https://phosphoricons.com/) | The site icon (`sun-horizon`, bold) | MIT licence, © 2023 Phosphor Icons |
-| MITECO/CSIC "Episodios naturales de partículas" annual reports | `official_episodes`, to compare our own detection with the published record (so far checked by hand for February 2020) | Ministerio para la Transición Ecológica |
 
 See [`docs/data-sources.md`](docs/data-sources.md) for the full access notes, gotchas and
 licence text behind each row above.
@@ -233,10 +233,8 @@ the API was killed for running out of memory and stayed down for 23 hours.
 One row per station (`stations`), with three tables hanging off it by `station_code`:
 hourly measurements, CAMS forecasts, and the episodes we detect. Each episode has one
 row per island it reached (`episode_islands`), with that island's own dates and peak.
-`official_episodes` is unrelated at the database level — it is the MITECO/CSIC published
-record, used to check our own detection by eye, not joined against it. Not shown:
-`verification_results`, where the daily job stores the forecast metrics as JSON for the
-API to read (see `docs/decisions.md`).
+Not shown: `verification_results`, where the daily job stores the forecast metrics as JSON
+for the API to read (see `docs/decisions.md`).
 
 ```mermaid
 erDiagram
@@ -285,14 +283,6 @@ erDiagram
         date start_date
         date end_date
         float peak_value
-    }
-    OFFICIAL_EPISODES {
-        int id PK
-        string region
-        string dust_type
-        date start_date
-        date end_date
-        string source_report
     }
 ```
 

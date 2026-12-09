@@ -50,13 +50,14 @@ class DataStatus(str, Enum):
     CONFIRMED = "confirmed"
 
 
-class DustType(str, Enum):
-    AFRICAN = "african"
-    BIOMASS_BURNING = "biomass_burning"
-    EUROPEAN_SULFATE = "european_sulfate"
-
-
 class Station(Base):
+    """One row per station with measurements.
+
+    The EEA registry and the MITECO layer that fill in a station's details do not list
+    all of them, so the fields those sources can miss are nullable rather than guessed:
+    see "Stations ingestion" in docs/decisions.md.
+    """
+
     __tablename__ = "stations"
 
     station_code: Mapped[str] = mapped_column(primary_key=True)
@@ -105,19 +106,6 @@ class Episode(Base):
     peak_station_code: Mapped[str] = mapped_column(ForeignKey("stations.station_code"))
     definition_version: Mapped[str]
     data_status: Mapped[DataStatus]
-
-
-class OfficialEpisode(Base):
-    """Hand-entered rows from the MITECO/CSIC annual reports, to validate our own detection."""
-
-    __tablename__ = "official_episodes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    region: Mapped[str]  # always "CANARIAS" for the MVP, see docs/decisions.md
-    dust_type: Mapped[DustType]
-    start_date: Mapped[date]
-    end_date: Mapped[date]
-    source_report: Mapped[str]
 
 
 class CamsForecast(Base):

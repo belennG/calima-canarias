@@ -10,9 +10,10 @@ attributes, and disagree on which stations exist because the network itself chan
 over time (stations open, close, get replaced):
 
 - `canarias_pm10_samplingpoints.csv`: the EEA's own station registry (eea_code,
-  altitude, station_type, station_area, coordinates). Covers 52 of our 56 stations.
+  altitude, station_type, station_area; its coordinate columns are empty). Covers 47 of
+  our 56 stations.
 - `canarias_station_coordinates.csv`: derived from the MITECO 2024 PM10 evaluation
-  shapefile (name, coordinates, and its own EoI code). Covers 51 of our 56 stations.
+  shapefile (name, coordinates, and its own EoI code). Covers 49 of our 56 stations.
 
 See docs/decisions.md for the full reconciliation, including the one station whose
 municipality has no coordinates in either file.
@@ -24,26 +25,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from calima_api.islands import ISLAND_CENTROIDS
 from calima_api.models import Island, StationArea, StationType
 
+# These read from the repository's data/ folder, not from DATA_DIR like the other
+# ingestion commands, so `calima-ingest stations` only runs from a full checkout, not on
+# the droplet. Moving them to DATA_DIR is planned for phase 2 (see CLAUDE.md).
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SAMPLINGPOINTS_CSV = REPO_ROOT / "data" / "raw" / "canarias_pm10_samplingpoints.csv"
 COORDINATES_CSV = REPO_ROOT / "data" / "processed" / "canarias_station_coordinates.csv"
 MEASUREMENTS_GLOB = str(REPO_ROOT / "data" / "raw" / "eea_pm10" / "*.parquet")
-
-# Used to assign each station to its nearest island. The islands are tens of
-# kilometres apart, so nearest-centroid is unambiguous - verified against every
-# station name in canarias_station_coordinates.csv (e.g. "ARRECIFE" -> lanzarote,
-# "SS GOMERA" -> la_gomera).
-ISLAND_CENTROIDS: dict[Island, tuple[float, float]] = {
-    Island.TENERIFE: (28.27, -16.60),
-    Island.GRAN_CANARIA: (27.95, -15.59),
-    Island.LANZAROTE: (29.04, -13.64),
-    Island.FUERTEVENTURA: (28.40, -14.00),
-    Island.LA_PALMA: (28.68, -17.84),
-    Island.LA_GOMERA: (28.11, -17.21),
-    Island.EL_HIERRO: (27.75, -17.99),
-}
 
 # `canarias_station_coordinates.csv` has no row at all for municipality 38024 (Los
 # Llanos de Aridane, La Palma), so there is no sibling station to fall back to there
@@ -94,14 +85,11 @@ def build_station(
     (first 5 digits of station_code), used when this station has none of its own -
     a closer approximation than a town-centre lookup, and needs no external source.
     """
-    # canarias_pm10_samplingpoints.csv has a Longitude/Latitude column, but it is
-    # empty for every single row in our 60 - the EEA vocabulary export used here
-    # does not actually carry coordinates. canarias_station_coordinates.csv (from
-    # the MITECO shapefile) is the only local source that does.
-    if sampling_point is not None and sampling_point["Longitude"] and sampling_point["Latitude"]:
-        latitude = float(sampling_point["Latitude"])
-        longitude = float(sampling_point["Longitude"])
-    elif coordinate is not None:
+    # canarias_pm10_samplingpoints.csv has Longitude/Latitude columns, but they are
+    # empty in all 60 rows: the EEA vocabulary export used here does not carry
+    # coordinates. canarias_station_coordinates.csv (from the MITECO shapefile) is the
+    # only local source that does.
+    if coordinate is not None:
         latitude = float(coordinate["LATITUD_G"])
         longitude = float(coordinate["LONGITUD_G"])
     elif sibling_coordinate is not None:

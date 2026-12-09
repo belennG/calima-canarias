@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from calima_api.database import get_db
 from calima_api.models import Dataset, Measurement, Station
+from calima_api.routers.geojson import feature_collection, point_feature
 
 router = APIRouter()
 
@@ -34,10 +35,10 @@ def pm10_level(value: float) -> str:
 
 
 def station_to_feature(station: Station, longitude: float, latitude: float) -> dict:
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-        "properties": {
+    return point_feature(
+        longitude,
+        latitude,
+        {
             "station_code": station.station_code,
             "eea_code": station.eea_code,
             "name": station.name,
@@ -46,7 +47,7 @@ def station_to_feature(station: Station, longitude: float, latitude: float) -> d
             "station_type": station.station_type.value if station.station_type else None,
             "station_area": station.station_area.value if station.station_area else None,
         },
-    }
+    )
 
 
 def current_station_to_feature(
@@ -58,10 +59,10 @@ def current_station_to_feature(
     dataset: Dataset,
     now: datetime,
 ) -> dict:
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-        "properties": {
+    return point_feature(
+        longitude,
+        latitude,
+        {
             "station_code": station.station_code,
             "name": station.name,
             "island": station.island.value,
@@ -79,7 +80,7 @@ def current_station_to_feature(
             # coloring an old reading as if it were current (docs/decisions.md).
             "stale": int(now - start_utc > STALE_AFTER),
         },
-    }
+    )
 
 
 @router.get("/stations")
@@ -87,10 +88,7 @@ def list_stations(db: Session = Depends(get_db)) -> dict:
     rows = db.execute(
         select(Station, func.ST_X(Station.location), func.ST_Y(Station.location))
     ).all()
-    return {
-        "type": "FeatureCollection",
-        "features": [station_to_feature(station, lon, lat) for station, lon, lat in rows],
-    }
+    return feature_collection([station_to_feature(station, lon, lat) for station, lon, lat in rows])
 
 
 @router.get("/stations/current")
@@ -125,10 +123,9 @@ def list_stations_current(db: Session = Depends(get_db)) -> dict:
     ).all()
 
     now = datetime.utcnow()  # naive, like start_utc: this column has no timezone, see models.py
-    return {
-        "type": "FeatureCollection",
-        "features": [
+    return feature_collection(
+        [
             current_station_to_feature(station, lon, lat, start_utc, value, dataset, now)
             for station, lon, lat, start_utc, value, dataset in rows
-        ],
-    }
+        ]
+    )

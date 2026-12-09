@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from calima_api.database import get_db
 from calima_api.models import Episode, EpisodeIsland, Measurement, Station
+from calima_api.routers.geojson import feature_collection, point_feature
 
 router = APIRouter()
 
@@ -20,17 +21,17 @@ router = APIRouter()
 def daily_measurement_to_feature(
     station: Station, longitude: float, latitude: float, day: date, value: float
 ) -> dict:
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-        "properties": {
+    return point_feature(
+        longitude,
+        latitude,
+        {
             "station_code": station.station_code,
             "name": station.name,
             "island": station.island.value,
             "day": day.isoformat(),
             "value": value,
         },
-    }
+    )
 
 
 @router.get("/episodes/{episode_id}/measurements")
@@ -59,10 +60,9 @@ def episode_measurements(episode_id: int, db: Session = Depends(get_db)) -> dict
         .group_by(Station.station_code, day)
     ).all()
 
-    return {
-        "type": "FeatureCollection",
-        "features": [
+    return feature_collection(
+        [
             daily_measurement_to_feature(station, lon, lat, measured_day, value)
             for station, lon, lat, measured_day, value in rows
-        ],
-    }
+        ]
+    )

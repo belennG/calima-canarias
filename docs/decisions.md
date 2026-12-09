@@ -363,6 +363,16 @@ apart from local pollution (see the "Domain notes" refinement already planned: u
 CAMS's dust fraction). Not fixed now - documented so the Historial page's low-peak,
 single-island rows are not mistaken for a real archipelago-wide calima day.
 
+**Known limitation, found 2026-12-09: N counts every station the island has ever had,
+not the ones that reported that day.** The network changes over the years, and on any
+day some stations are down. Gran Canaria has had 17 stations (N = 9), but on average
+11.7 of them have a valid daily mean on a given day, so in practice a day needs 70% to
+86% of the reporting stations above 50, depending on the year (86% in 2022). Tenerife
+(22 stations, N = 11, about 19 reporting) is less affected. The calima days per year in
+Historial therefore depend partly on how many stations worked each year. Planned as v2
+of the definition: N as half the stations with a valid daily mean that day, with a
+minimum number of reporting stations.
+
 ## 2026-11-27 — Forecast verification: daily means, and how a "lead time" maps to a day
 
 **Decision:** bias, MAE, POD and FAR compare CAMS against stations at **daily-mean**

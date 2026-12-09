@@ -59,11 +59,12 @@ Planned, not built yet:
   satellite image layer, and CAMS dust over the whole region, day by day); a written case
   study of the February 2020 episode; flagging PM10 readings from analysers that saturate
   during extreme episodes (today only readings the EEA marks invalid are left out); a
-  comparison of the detected episodes with the official MITECO/CSIC record, year by
-  year; GeoServer
-  publishing stations and episodes as WMS/WFS; the Izaña high-altitude station; a daily
-  bulletin written by an LLM, with an automated check that every number in it matches
-  the data; email and Telegram alerts.
+  second episode definition that counts only the stations that reported each day (see
+  "Episode definition v1" in `docs/decisions.md`); a comparison of the detected episodes
+  with the official MITECO/CSIC record, year by year; GeoServer publishing stations and
+  episodes as WMS/WFS; the Izaña high-altitude station; a daily bulletin written by an
+  LLM, with an automated check that every number in it matches the data; email and
+  Telegram alerts.
 - **Version 3:** ocean chlorophyll before and after big episodes; a second dust model
   (MONARCH) if its archive is accessible.
 

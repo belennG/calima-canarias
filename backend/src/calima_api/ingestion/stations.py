@@ -28,6 +28,9 @@ import pandas as pd
 from calima_api.islands import ISLAND_CENTROIDS
 from calima_api.models import Island, StationArea, StationType
 
+# These read from the repository's data/ folder, not from DATA_DIR like the other
+# ingestion commands, so `calima-ingest stations` only runs from a full checkout, not on
+# the droplet. Moving them to DATA_DIR is planned for phase 2 (see CLAUDE.md).
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SAMPLINGPOINTS_CSV = REPO_ROOT / "data" / "raw" / "canarias_pm10_samplingpoints.csv"
 COORDINATES_CSV = REPO_ROOT / "data" / "processed" / "canarias_station_coordinates.csv"

@@ -1,7 +1,7 @@
 """Downloads the recent CAMS global forecast runs (00 UTC) - the daily update that feeds
-calima-ingest cams-forecasts (see ingestion/cams.py). See spikes/download_cams.py for
-the one-off historical backfill that uses the same request shape over whole half-years
-instead of a single day.
+calima-ingest cams-forecasts (see ingestion/cams.py). See
+spikes/src/spikes/download_cams.py for the one-off historical backfill that uses the same
+request shape over whole half-years instead of a single day.
 
 Each run gets its own file, and any run from the last CATCH_UP_DAYS days that has no
 file yet is requested again, so a day the download missed (the ADS was late, the

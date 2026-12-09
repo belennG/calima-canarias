@@ -1,8 +1,8 @@
 """GET /episodes/{id}/measurements: daily PM10 per station during one episode.
 
 One GeoJSON Feature per (station, day) - not one Feature per station - so the frontend
-map can feed this straight into ArcGIS's TimeSlider widget, which expects a time field
-on every feature to animate against.
+map can animate it day by day with ArcGIS's Time Bar (`<arcgis-time-bar>`), which
+expects a time field on every feature.
 """
 
 from datetime import date

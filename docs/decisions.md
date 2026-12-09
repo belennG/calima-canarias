@@ -498,8 +498,8 @@ downloads all of them regardless of which page they open - including the ~700 kB
 transfer size that `@arcgis/core` and its Popup/Legend/Time Bar widgets add. Raising the
 budget twice in two days is a sign this is no longer a "nice to have": lazy-loading each
 route (Angular's `loadComponent`) should be the next infra task, before a third page adds
-to this same number again. *(Done on 2026-12-08, see the last entry: pages are
-lazy-loaded.)*
+to this same number again. *(Done: see "Pages are lazy-loaded, and the rest preloaded
+after the first", 2026-12-08.)*
 
 ## 2026-11-29 — The Now page needs its own color scale, not episode detail's
 

@@ -14,9 +14,9 @@ from calima_api.models import Dataset, Measurement, Station
 router = APIRouter()
 
 # How old a station's latest reading has to be before the Now page flags it as stale.
-# 7 days, not "since the last ingest run": up-to-date ingestion is manual/unscheduled so
-# far (see docs/decisions.md), and a few quiet days between runs should not falsely flag
-# every station - only ones that have genuinely stopped reporting.
+# 7 days, not "since the last ingest run": the up-to-date feed is ingested every hour,
+# but a station can go quiet for a few days (maintenance, a late upload to the EEA)
+# without having stopped reporting. Only those that have are flagged.
 STALE_AFTER = timedelta(days=7)
 
 

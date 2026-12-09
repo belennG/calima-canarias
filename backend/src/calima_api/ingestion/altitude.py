@@ -41,12 +41,20 @@ def fetch_elevations(coordinates: list[tuple[str, float, float]]) -> dict[str, f
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 results = json.load(response)["results"]
-            return {
-                station_code: result["elevation"] for (station_code, _, _), result in zip(coordinates, results)
-            }
-        except URLError as error:
+        # URLError: the connection failed. TimeoutError: it connected, but the answer
+        # did not arrive within the timeout.
+        except (URLError, TimeoutError) as error:
             last_error = error
             logger.warning("Open-Elevation request failed (attempt %d/%d): %s", attempt, MAX_ATTEMPTS, error)
-            time.sleep(RETRY_DELAY_SECONDS)
+            if attempt < MAX_ATTEMPTS:
+                time.sleep(RETRY_DELAY_SECONDS)
+            continue
+
+        # One result per location, in the same order. strict: a shorter answer raises
+        # instead of silently leaving stations without an altitude.
+        return {
+            station_code: result["elevation"]
+            for (station_code, _, _), result in zip(coordinates, results, strict=True)
+        }
 
     raise RuntimeError(f"Open-Elevation request failed after {MAX_ATTEMPTS} attempts") from last_error

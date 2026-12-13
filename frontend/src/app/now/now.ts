@@ -18,6 +18,7 @@ import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../environment';
 import { API_BASE_URL } from '../config';
 import { naturalBreaksThresholds } from './natural-breaks';
+import { HeroDrawing } from './hero-drawing';
 
 // Matches CAMS_GRID_DEGREES in backend/src/calima_api/verification/metrics.py - CAMS's
 // own grid spacing, not something this project chose, so it's fine for both sides to
@@ -42,7 +43,7 @@ interface ArcgisLegendElement extends HTMLElement {
 
 @Component({
   selector: 'app-now',
-  imports: [],
+  imports: [HeroDrawing],
   // <arcgis-legend> is a web component Angular's template compiler does not recognize.
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './now.html',

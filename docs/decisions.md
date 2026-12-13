@@ -57,6 +57,7 @@ By topic; the entries themselves are in date order.
 - [Site icon, tab titles and share preview](#2026-12-07--site-icon-tab-titles-and-share-preview) (2026-12-07)
 - [The Historial chart is hand-drawn SVG, not Vega-Lite](#2026-12-07--the-historial-chart-is-hand-drawn-svg-not-vega-lite) (2026-12-07)
 - [Pages are lazy-loaded, and the rest preloaded after the first](#2026-12-08--pages-are-lazy-loaded-and-the-rest-preloaded-after-the-first) (2026-12-08)
+- [Loading skeletons, and the footer held at the bottom](#2026-12-13--loading-skeletons-and-the-footer-held-at-the-bottom) (2026-12-13)
 
 **Operations**
 
@@ -1406,3 +1407,33 @@ station-days the map still shows a value above the episode's peak: one station o
 island that did not qualify that day (e.g. Fuerteventura, 2021-08-17, 213 ug/m3, in an
 episode whose peak is 174). Not changed: whether the map should follow each island's
 own dates is a design question, not a bug.
+
+## 2026-12-13 — Loading skeletons, and the footer held at the bottom
+
+**Context:** since pages are lazy-loaded (2026-12-08), on a first visit the header and
+footer are drawn before the page's own code has downloaded. The footer sat right under
+the header, then jumped down when the page arrived. On Inicio, the map then showed
+"Cargando mapa..." in small text on a gray box for the seconds it takes to draw.
+
+**Decision:**
+- The shell is a column at least as tall as the screen, and the page (`<main>`) grows to
+  fill it, so the footer stays at the bottom while a page loads, or when a page is
+  shorter than the screen.
+- Until the first page is on screen, `<main>` shows a skeleton shaped like Inicio's text
+  and map, where most visits start. Only for the first navigation: on later ones the
+  previous page stays visible until the next one is ready, and preloading keeps that
+  wait short. A navigation error ends it too, so a failed download does not leave a
+  skeleton loading forever.
+- The map's loading text became a skeleton of the same size, so the page skeleton gives
+  way to it without anything moving. Screen readers still hear "Cargando mapa…" (a
+  `role="status"` with visually hidden text). The sweep animation is off for visitors who
+  turn animations off in their system (`prefers-reduced-motion`).
+
+**Alternatives considered:**
+- **A spinner:** says "wait" but not what is coming. A skeleton in the page's shape also
+  holds the page's space, so nothing jumps when the content arrives.
+- **One skeleton per page shape:** closer to the real page on a first visit to Historial
+  or an episode, but five templates to keep in step with five pages, for a moment that
+  preloading makes rare.
+- **Hiding the footer until the page is ready:** removes the jump, but leaves an empty
+  screen under the header.

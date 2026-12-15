@@ -5,6 +5,12 @@ $tab-bar-height: 64px;
 
 #app {
   font-family: var(--font-sans);
+  // A column at least as tall as the screen, where the page grows to fill the space: the
+  // footer stays at the bottom while a page loads, or when a page is shorter than the screen.
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  box-sizing: border-box;
 
   // Room at the bottom of every page, so the fixed tab bar never covers the last content.
   @include phone {
@@ -12,9 +18,63 @@ $tab-bar-height: 64px;
   }
 }
 
-// Who made the site and where its code is, under every page.
+.page {
+  flex: 1 0 auto;
+}
+
+// Same shape and spacing as Inicio's text band and map card (now/now.scss), so the real
+// page replaces the skeleton without anything moving.
+.page-skeleton-text {
+  display: grid;
+  gap: 0.75rem;
+  padding: 2rem 1.5rem 1.5rem;
+  margin-bottom: 1.5rem;
+  background: white;
+  border-bottom: 1px solid var(--color-border);
+
+  @include phone {
+    padding: 1.5rem 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+}
+
+.page-skeleton-line {
+  height: 0.9rem;
+  max-width: 42rem;
+  border-radius: 4px;
+
+  &:nth-child(2) {
+    max-width: 39rem;
+  }
+
+  &:nth-child(3) {
+    max-width: 41rem;
+  }
+
+  &:last-child {
+    max-width: 26rem;
+  }
+}
+
+.page-skeleton-block {
+  height: 500px;
+  margin: 0 1.5rem 1.5rem;
+  border-radius: 12px;
+
+  @include phone {
+    height: 60svh;
+    margin: 0 1rem 1rem;
+  }
+}
+
+// Who made the site, where its code is, and the credit for the island outlines, under
+// every page.
 .site-footer {
-  max-width: 72rem;
+  // In #app's flex column, a block with auto side margins shrinks to its text: the full
+  // width (72rem of content plus the 2rem of padding) keeps the line above it as wide as before.
+  width: 100%;
+  max-width: 74rem;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 1.5rem 1rem 2rem;
   font-size: 0.8125rem;
@@ -24,6 +84,13 @@ $tab-bar-height: 64px;
     margin: 0;
     padding-top: 1rem;
     border-top: 1px solid var(--color-border);
+  }
+
+  // A smaller line right under the first, inside the same rule.
+  .footer-credit {
+    padding-top: 0.4rem;
+    border-top: none;
+    font-size: 0.75rem;
   }
 
   a {

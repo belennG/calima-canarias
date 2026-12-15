@@ -82,3 +82,39 @@ h2 {
     cursor: pointer;
   }
 }
+
+// A gray placeholder in the shape of the content it stands for, shown while a page or a
+// map loads. A light band sweeps across it, so it reads as "loading", not as "empty".
+.skeleton {
+  background: linear-gradient(90deg, #e8ecf1 25%, #f3f5f8 50%, #e8ecf1 75%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+
+  // Some people turn animations off in their system settings: for them, plain gray.
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+// Read out by screen readers but not drawn on screen, such as "Cargando…" over a skeleton.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

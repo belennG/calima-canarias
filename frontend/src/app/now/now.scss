@@ -1,18 +1,32 @@
 @use '../../styles/breakpoints' as *;
 
+// Below this width the drawing beside the hero text would get under about 400px and its
+// labels would be too small to read, so the text stands alone (as on tablets and phones).
+$hero-drawing-min-viewport: 1200px;
+
+@mixin without-hero-drawing {
+  @media (max-width: $hero-drawing-min-viewport - 1px) {
+    @content;
+  }
+}
+
 :host {
   display: block;
 }
 
 .hero {
+  // The text at its reading width on the left, and the drawing in the space beside it.
+  display: grid;
+  grid-template-columns: minmax(0, 42rem) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
   background: white;
   border-bottom: 1px solid var(--color-border);
   padding: 2rem 1.5rem 1.5rem;
   margin-bottom: 1.5rem;
 
-  h1 {
-    font-size: 2.1rem;
-    margin: 0 0 0.6rem;
+  @include without-hero-drawing {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   p {
@@ -29,6 +43,18 @@
   @include phone {
     padding: 1.5rem 1rem 1.25rem;
     margin-bottom: 1rem;
+  }
+}
+
+// Decoration for the empty space beside the text on wide screens; with no space beside
+// it, it would only push the map further down.
+.hero-drawing {
+  width: 100%;
+  max-width: 32rem;
+  justify-self: center;
+
+  @include without-hero-drawing {
+    display: none;
   }
 }
 

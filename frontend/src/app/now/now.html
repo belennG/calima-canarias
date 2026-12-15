@@ -1,19 +1,24 @@
 <div class="hero">
-  <p>
-    Alisios es como se conoce a los vientos del noreste que soplan sobre Canarias casi
-    todo el año. Suena poético, pero ese mismo viento arrastra polvo del Sahara con
-    partículas (PM10) que pueden afectar la salud. La Agencia Europea de Medio Ambiente y
-    el Gobierno de Canarias miden sus niveles cada hora en 56 estaciones repartidas por
-    las islas, y el sistema europeo CAMS pronostica cómo va a evolucionar. CAMS publica
-    evaluaciones de sus pronósticos a escala global; este proyecto los compara con lo que
-    midieron las estaciones de Canarias, día por día y estación por estación, para ver
-    cuánto aciertan en las islas.
-  </p>
-  <p>
-    Las mediciones de las últimas horas son datos sin verificar por la EEA — llegan hora
-    a hora, pero todavía no pasaron su control de calidad; los datos verificados tardan
-    más en publicarse.
-  </p>
+  <div class="hero-text">
+    <p>
+      Alisios es como se conoce a los vientos del noreste que soplan sobre Canarias casi
+      todo el año, con aire limpio del Atlántico. Cuando se debilitan y entra aire del este
+      o del sureste, llega la calima: polvo del Sahara con partículas (PM10) que pueden
+      afectar a la salud. Más de 40 estaciones de la red de calidad del aire de Canarias
+      miden esas partículas cada hora, y la Agencia Europea de Medio Ambiente publica sus
+      datos. El sistema europeo CAMS pronostica cómo van a evolucionar y publica
+      evaluaciones de sus pronósticos a escala global; este proyecto los compara con lo que
+      midieron las estaciones de Canarias, día por día y estación por estación, para ver
+      cuánto aciertan en las islas.
+    </p>
+    <p>
+      Las mediciones de las últimas horas son datos sin verificar por la EEA — llegan hora
+      a hora, pero todavía no han pasado su control de calidad; los datos verificados
+      tardan más en publicarse.
+    </p>
+  </div>
+
+  <app-hero-drawing class="hero-drawing" />
 </div>
 
 <div class="map-wrapper">
@@ -21,10 +26,12 @@
   <arcgis-legend #legend></arcgis-legend>
 
   @if (mapLoading()) {
-    <div class="map-status">Cargando mapa...</div>
+    <div class="map-status skeleton" role="status">
+      <span class="visually-hidden">Cargando mapa…</span>
+    </div>
   } @else if (mapLoadError()) {
     <div class="map-status map-status--error">
-      No se pudo cargar el mapa. Recargá la página para volver a intentar.
+      No se pudo cargar el mapa. Recarga la página para volver a intentarlo.
     </div>
   }
 </div>

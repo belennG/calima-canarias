@@ -12,13 +12,36 @@
     </div>
   </header>
 
-  <router-outlet />
+  <main class="page">
+    <!-- Each page downloads its own code on first visit (app.routes.ts), so the outlet is
+         empty at first: a skeleton shaped like Inicio, where most visits start, holds its place. -->
+    @if (firstPageLoading()) {
+      <div class="page-skeleton" role="status">
+        <span class="visually-hidden">Cargando la página…</span>
+        <div class="page-skeleton-text">
+          <div class="skeleton page-skeleton-line"></div>
+          <div class="skeleton page-skeleton-line"></div>
+          <div class="skeleton page-skeleton-line"></div>
+          <div class="skeleton page-skeleton-line"></div>
+        </div>
+        <div class="skeleton page-skeleton-block"></div>
+      </div>
+    }
+    <router-outlet />
+  </main>
 
   <footer class="site-footer">
     <p>
       Un proyecto de María Belén Gatti ·
       <a href="https://www.linkedin.com/in/maria-belen-gatti/" target="_blank" rel="noopener">LinkedIn</a> ·
       <a href="https://github.com/belennG/calima-canarias#readme" target="_blank" rel="noopener">Código y documentación en GitHub</a>
+    </p>
+    <!-- The outlines' licence asks for this credit wherever they are shown: Inicio's
+         drawing and Historial's cards. -->
+    <p class="footer-credit">
+      Contornos de las islas: © EuroGeographics para los límites administrativos. Fuente:
+      <a href="https://ec.europa.eu/eurostat/web/gisco" target="_blank" rel="noopener">Eurostat GISCO</a>
+      (NUTS 2024), simplificados.
     </p>
   </footer>
 

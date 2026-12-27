@@ -58,6 +58,7 @@ By topic; the entries themselves are in date order.
 - [The Historial chart is hand-drawn SVG, not Vega-Lite](#2026-12-07--the-historial-chart-is-hand-drawn-svg-not-vega-lite) (2026-12-07)
 - [Pages are lazy-loaded, and the rest preloaded after the first](#2026-12-08--pages-are-lazy-loaded-and-the-rest-preloaded-after-the-first) (2026-12-08)
 - [Loading skeletons, and the footer held at the bottom](#2026-12-13--loading-skeletons-and-the-footer-held-at-the-bottom) (2026-12-13)
+- [The Now page says when the whole network's data is old](#2026-12-27--the-now-page-says-when-the-whole-networks-data-is-old) (2026-12-27)
 
 **Operations**
 
@@ -1437,3 +1438,28 @@ the header, then jumped down when the page arrived. On Inicio, the map then show
   preloading makes rare.
 - **Hiding the footer until the page is ready:** removes the jump, but leaves an empty
   screen under the header.
+
+## 2026-12-27 — The Now page says when the whole network's data is old
+
+**Context:** on 2026-12-23 Spain's PM10 data stopped updating in the EEA's up-to-date
+feed, while Portugal, Ireland and France stayed current. The uptime check failed, as it
+should, but the Now page kept drawing readings that were days old as if they were
+current: `stale` only flags a station after 7 days without data.
+
+**Decision:** when the newest reading across all stations is 6 or more hours old, a
+notice above the map gives its time, says the map is not the current situation, and links
+to MITECO's air quality index.
+- 6 hours is the uptime check's limit, so the page and the alert agree. Shorter gaps in
+  the feed show the notice too, which is right: the readings are old then as well.
+- The notice does not name a cause. From the API's answer, a stalled EEA feed and a
+  stopped ingestion cron look the same.
+- `stale` stays as it is: it means one station went quiet, not the whole network.
+- An error answer from `/stations/current` now shows the map's load error, instead of a
+  map with no stations.
+
+**Alternatives considered:**
+- **Computing it in the API:** one definition for the page and the alert, but a new field
+  and a backend deploy for one comparison. Worth revisiting if the alert learns to tell
+  the two causes apart.
+- **Lowering `stale` to 6 hours:** every station would turn into a "!", hiding the last
+  known values, and one station's late upload would look like a fault.

@@ -17,6 +17,7 @@ import esriConfig from '@arcgis/core/config.js';
 import '@arcgis/map-components/components/arcgis-legend';
 import { ARCGIS_API_KEY } from '../environment';
 import { API_BASE_URL } from '../config';
+import { formatReadingTime, newestReadingIfOutdated } from './data-freshness';
 import { naturalBreaksThresholds } from './natural-breaks';
 import { HeroDrawing } from './hero-drawing';
 
@@ -33,6 +34,11 @@ interface CellMetric {
   pod: number | null;
   far: number | null;
   n: number;
+}
+
+// The part of GET /stations/current this page reads itself; the map layers read the rest.
+interface CurrentStations {
+  features: { properties: { start_utc: string } }[];
 }
 
 // <arcgis-legend> is a custom element, not an Angular component, so TypeScript does not
@@ -61,6 +67,10 @@ export class Now implements AfterViewInit, OnDestroy {
   protected readonly mapLoading = signal(true);
   protected readonly mapLoadError = signal(false);
 
+  // When the newest reading of the whole network is too old to be current, its time as
+  // shown in the notice above the map; null while the data is fresh.
+  protected readonly outdatedSince = signal<string | null>(null);
+
   async ngAfterViewInit(): Promise<void> {
     esriConfig.apiKey = ARCGIS_API_KEY;
 
@@ -68,7 +78,16 @@ export class Now implements AfterViewInit, OnDestroy {
       // Fetched once and shared as a Blob URL between both layers below, since each
       // GeoJSONLayer does its own fetch otherwise.
       const stationsResponse = await fetch(`${API_BASE_URL}/api/v1/stations/current`);
+      if (!stationsResponse.ok) {
+        throw new Error(`GET /stations/current answered ${stationsResponse.status}`);
+      }
       const stationsBlob = await stationsResponse.blob();
+      const stations: CurrentStations = JSON.parse(await stationsBlob.text());
+      const newestOutdated = newestReadingIfOutdated(
+        stations.features.map((station) => station.properties.start_utc),
+        new Date(),
+      );
+      this.outdatedSince.set(newestOutdated && formatReadingTime(newestOutdated));
       this.stationsBlobUrl = URL.createObjectURL(stationsBlob);
     } catch {
       this.mapLoading.set(false);

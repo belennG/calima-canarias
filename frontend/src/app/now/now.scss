@@ -58,6 +58,24 @@ $hero-drawing-min-viewport: 1200px;
   }
 }
 
+.outdated-notice {
+  margin: 0 1.5rem 1rem;
+  padding: 0.8rem 1rem;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 12px;
+  color: #78350f; // about 9:1 on the notice's background
+  line-height: 1.5;
+
+  a {
+    color: inherit;
+  }
+
+  @include phone {
+    margin: 0 1rem 1rem;
+  }
+}
+
 .map-wrapper {
   position: relative; // anchors the loading overlay and, on wide screens, the legend
   margin: 0 1.5rem 1.5rem;

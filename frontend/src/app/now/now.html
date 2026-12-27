@@ -21,6 +21,17 @@
   <app-hero-drawing class="hero-drawing" />
 </div>
 
+<!-- Always in the page: screen readers only announce text added to an existing status. -->
+<div role="status">
+  @if (outdatedSince(); as since) {
+    <p class="outdated-notice">
+      <strong>Sin datos nuevos desde el {{ since }} UTC.</strong>
+      El mapa muestra las últimas mediciones recibidas, no la situación actual. Consulta el
+      <a href="https://ica.miteco.es" target="_blank" rel="noopener">índice de calidad del aire del MITECO</a>.
+    </p>
+  }
+</div>
+
 <div class="map-wrapper">
   <div #mapContainer class="map"></div>
   <arcgis-legend #legend></arcgis-legend>

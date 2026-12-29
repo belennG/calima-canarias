@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/angular';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { readSavedLanguage, savedLanguagePath } from './app/language-selector/languages';
+import { hasEveryLanguage, LOCALE } from './app/locale';
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from './app/environment';
 
 // Before the app starts, so errors during startup are reported too. Errors only: no
@@ -16,9 +17,10 @@ Sentry.init({
 });
 
 // Someone who chose English or German before goes to that copy, on the same page.
-// `$localize.locale` is undefined under `ng serve`, which has no other copies.
 const { pathname, search, hash } = window.location;
-const otherLanguage = savedLanguagePath($localize.locale ?? '', readSavedLanguage(), pathname + search + hash);
+const otherLanguage = hasEveryLanguage()
+  ? savedLanguagePath(LOCALE, readSavedLanguage(), pathname + search + hash)
+  : null;
 if (otherLanguage) {
   window.location.replace(otherLanguage);
 } else {

@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, take } from 'rxjs';
 import { LanguageSelector } from './language-selector/language-selector';
+import { hasEveryLanguage } from './locale';
 import { isHistorySection } from './navigation';
 
 @Component({
@@ -15,7 +16,7 @@ import { isHistorySection } from './navigation';
 export class App {
   private readonly router = inject(Router);
 
-  protected readonly hasOtherLanguages = $localize.locale !== undefined;
+  protected readonly hasOtherLanguages = hasEveryLanguage();
 
   protected readonly currentUrl = toSignal(
     this.router.events.pipe(

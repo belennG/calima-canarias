@@ -19,6 +19,12 @@ describe('savedLanguagePath', () => {
     expect(savedLanguagePath('es', 'fr', '/')).toBeNull();
   });
 
+  it('stays when the Spanish copy is served at /en or /de, instead of redirecting forever', () => {
+    expect(savedLanguagePath('es', 'en', '/en/')).toBeNull();
+    expect(savedLanguagePath('es', 'en', '/en')).toBeNull();
+    expect(savedLanguagePath('es', 'de', '/en/historial')).toBeNull();
+  });
+
   it('never leaves /en or /de, whatever was chosen before', () => {
     expect(savedLanguagePath('en', 'de', '/historial')).toBeNull();
   });

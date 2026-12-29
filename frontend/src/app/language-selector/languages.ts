@@ -19,7 +19,8 @@ export function localizedPath(language: Language, path: string): string {
 /**
  * Where to send a visitor who opens the Spanish copy but chose another language before, or
  * null to stay. Only the Spanish copy sends anyone away: a link to /en or /de already says
- * which language it wants.
+ * which language it wants. If the Spanish copy is ever served at such an address (a missing
+ * redirect on the server), it stays too: sending it on would add a prefix on every load.
  */
 export function savedLanguagePath(
   current: string,
@@ -27,7 +28,10 @@ export function savedLanguagePath(
   path: string,
 ): string | null {
   const language = LANGUAGES.find(({ code }) => code === saved)?.code;
-  return current === 'es' && language && language !== 'es' ? localizedPath(language, path) : null;
+  const hasPrefix = LANGUAGES.some(({ code }) => new RegExp(`^/${code}(/|$)`).test(path));
+  return current === 'es' && !hasPrefix && language && language !== 'es'
+    ? localizedPath(language, path)
+    : null;
 }
 
 // Storage can be blocked (private mode, browser settings): the site works without it, it

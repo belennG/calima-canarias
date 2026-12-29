@@ -60,6 +60,7 @@ By topic; the entries themselves are in date order.
 - [Loading skeletons, and the footer held at the bottom](#2026-12-13--loading-skeletons-and-the-footer-held-at-the-bottom) (2026-12-13)
 - [The Now page says when the whole network's data is old](#2026-12-27--the-now-page-says-when-the-whole-networks-data-is-old) (2026-12-27)
 - [Translations use Angular's own i18n (`@angular/localize`)](#2026-12-29--translations-use-angulars-own-i18n-angularlocalize) (2026-12-29)
+- [One copy of the site per language, and a selector that remembers](#2026-12-29--one-copy-of-the-site-per-language-and-a-selector-that-remembers) (2026-12-29)
 
 **Operations**
 
@@ -1489,3 +1490,28 @@ only marks the texts; the translations and the language selector come next.
   build, but it is one more thing to maintain next to what Angular already offers.
 - **Transloco:** changes language without reloading, but adds a third-party library and
   loads the texts at runtime, for a choice a visitor makes once.
+
+## 2026-12-29 — One copy of the site per language, and a selector that remembers
+
+**Decision:** Spanish stays at `/`, so no existing link changes; English is at `/en/` and
+German at `/de/`, with the same page addresses after the prefix. The header has the same
+language selector as María's other site.
+- **Changing language loads the page again**, on the same address in the other copy. Each
+  language is its own build, and ArcGIS takes its language from the page when it loads.
+- **The choice is remembered** in the browser (`localStorage`). Only the Spanish copy sends
+  a visitor to their saved language: a link to `/en/` or `/de/` already says what it wants.
+- **The browser's language is not used** to choose one: a visitor stays on the address they
+  opened until they pick a language.
+- **A missing translation fails the build**, instead of showing Spanish in the middle of an
+  English page.
+- `index.html` is not covered by Angular's i18n, but link previews only read that file, so
+  `scripts/localize-index.js` translates its title, description and preview tags after the
+  build. The preview image itself is still in Spanish.
+- `ng serve` builds one language at a time, so it hides the selector. `npm run preview`
+  serves the finished build with all three.
+
+**Alternatives considered:**
+- **Translated page addresses** (`/en/history`): nicer to read, but the selector and the
+  routes would need a table of equivalent addresses.
+- **XLIFF files**, Angular's default: they carry the Spanish text beside each translation,
+  but are far longer to read and edit by hand than JSON.

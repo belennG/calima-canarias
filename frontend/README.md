@@ -31,10 +31,10 @@ npm run build    # production build into dist/
 The build fails if the initial bundle passes 4 MB (`angular.json` budgets). Each page is
 lazy-loaded so the map code stays out of it (see `docs/decisions.md`).
 
-## Texts
+## Texts and languages
 
-Texts are written in Spanish and marked for translation, so a new one needs `i18n` on its
-element in a template, or `$localize` in TypeScript:
+Texts are written in Spanish and marked for translation: `i18n` on the element in a
+template, or `$localize` in TypeScript.
 
 ```html
 <h1 i18n>Metodología</h1>
@@ -44,14 +44,24 @@ element in a template, or `$localize` in TypeScript:
 $localize`${days}:days: días`
 ```
 
-`npx ng extract-i18n --output-path <folder>` lists every marked text. The site is only in
-Spanish for now (see `docs/decisions.md`, 2026-12-29).
+The translations are in `src/locale/en.json` and `de.json`, by message id. After adding or
+changing a text, the production build fails and names the missing ids; add them to both
+files. `npx ng extract-i18n --format json --output-path <folder>` lists every id with its
+Spanish text. The title and share preview in `index.html` are in `scripts/index-texts.js`.
+
+The build makes one copy of the site per language: Spanish at `/`, the others at `/en/` and
+`/de/`. `npm start` only serves Spanish, without the language selector. To try the others:
+
+```bash
+npm run build && npm run preview
+```
 
 ## Layout
 
 ```
 src/app/
   app.routes.ts        the five pages, each lazy-loaded
+  language-selector/   the language menu in the header
   now/                 Inicio: latest reading per station, over the CAMS accuracy grid
   episodes/            Historial (list, yearly chart, island cards) and the episode page
   forecast-accuracy/   Precisión del pronóstico

@@ -20,7 +20,7 @@ None of them offer:
    hit rate by lead time (24/48/72 h).
 3. **Impact and clarity**: episodes compared with airport visibility, and health guidance
    in one clear, accessible, mobile-friendly view (ES / EN / DE). The mobile-friendly
-   view is built; airport visibility, health guidance and EN / DE are phase 2.
+   view and the three languages are built; airport visibility and health guidance are phase 2.
 
 ## Scope
 
@@ -37,7 +37,7 @@ None of them offer:
 - Case study of the February 2020 episode: a written page on the biggest episode in the
   record, compared with the official MITECO/CSIC report. Moved out of the MVP: the
   episode page shows its data, but there is no written analysis yet.
-- The site in English and German (i18n), with the language selector María already uses
+- [x] The site in English and German (i18n), with the language selector María already uses
   in her other projects.
 - Flag saturated PM10 readings (see Domain notes). Today only the readings the EEA itself
   marks invalid are stored as missing.
@@ -144,7 +144,7 @@ Access notes, gotchas and licences for each one are in `docs/data-sources.md`.
 - **Frontend:** Angular (latest, standalone components, signals), TypeScript,
   **ArcGIS Maps SDK for JavaScript** for maps (consuming GeoJSON from our API), charts
   drawn as SVG components (Vega-Lite was considered and dropped, see
-  `docs/decisions.md`). Spanish only for now; EN / DE are phase 2.
+  `docs/decisions.md`). In Spanish, English and German with `@angular/localize`.
 - **Infra:** Docker Compose on one DigitalOcean droplet (db, api, and Caddy for HTTPS),
   frontend on Netlify. GitHub Actions: ruff, pytest, ops script tests, frontend test +
   build, and the backend image pushed to GHCR. Deploys are run by hand with

@@ -79,14 +79,14 @@ export function calimaYears(episodes: readonly Episode[]): CalimaYear[] {
 /** ["72 días con calima", "22 episodios", "pico 1049 µg/m³"], plus a note when provisional. */
 export function yearFacts(year: CalimaYear): string[] {
   const facts = [
-    year.days === 1 ? '1 día con calima' : `${year.days} días con calima`,
-    year.episodes === 1 ? '1 episodio' : `${year.episodes} episodios`,
+    year.days === 1 ? $localize`1 día con calima` : $localize`${year.days}:days: días con calima`,
+    year.episodes === 1 ? $localize`1 episodio` : $localize`${year.episodes}:episodes: episodios`,
   ];
   if (year.peak !== null) {
-    facts.push(`pico ${formatNumber(Math.round(year.peak))} µg/m³`);
+    facts.push($localize`pico ${formatNumber(Math.round(year.peak))}:peak: µg/m³`);
   }
   if (year.provisional) {
-    facts.push('datos provisionales');
+    facts.push($localize`datos provisionales`);
   }
   return facts;
 }

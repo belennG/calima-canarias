@@ -2,12 +2,12 @@
   <header class="site-header">
     <div class="top-accent"></div>
     <div class="header-bar">
-      <a class="brand" routerLink="/">Alisios Canarios<span class="brand-tagline"> · Monitor de calima</span></a>
-      <nav class="top-nav" aria-label="Páginas">
-        <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
-        <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page" [class.section-active]="inHistorySection()">Historial</a>
-        <a routerLink="/precision-pronostico" routerLinkActive="active" ariaCurrentWhenActive="page">Precisión del pronóstico</a>
-        <a routerLink="/metodologia" routerLinkActive="active" ariaCurrentWhenActive="page">Metodología</a>
+      <a class="brand" routerLink="/">Alisios Canarios<span class="brand-tagline" i18n> · Monitor de calima</span></a>
+      <nav class="top-nav" aria-label="Páginas" i18n-aria-label>
+        <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }" i18n>Inicio</a>
+        <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page" [class.section-active]="inHistorySection()" i18n>Historial</a>
+        <a routerLink="/precision-pronostico" routerLinkActive="active" ariaCurrentWhenActive="page" i18n>Precisión del pronóstico</a>
+        <a routerLink="/metodologia" routerLinkActive="active" ariaCurrentWhenActive="page" i18n>Metodología</a>
       </nav>
     </div>
   </header>
@@ -17,7 +17,7 @@
          empty at first: a skeleton shaped like Inicio, where most visits start, holds its place. -->
     @if (firstPageLoading()) {
       <div class="page-skeleton" role="status">
-        <span class="visually-hidden">Cargando la página…</span>
+        <span class="visually-hidden" i18n>Cargando la página…</span>
         <div class="page-skeleton-text">
           <div class="skeleton page-skeleton-line"></div>
           <div class="skeleton page-skeleton-line"></div>
@@ -31,14 +31,14 @@
   </main>
 
   <footer class="site-footer">
-    <p>
+    <p i18n>
       Un proyecto de María Belén Gatti ·
       <a href="https://www.linkedin.com/in/maria-belen-gatti/" target="_blank" rel="noopener">LinkedIn</a> ·
       <a href="https://github.com/belennG/calima-canarias#readme" target="_blank" rel="noopener">Código y documentación en GitHub</a>
     </p>
     <!-- The outlines' licence asks for this credit wherever they are shown: Inicio's
          drawing and Historial's cards. -->
-    <p class="footer-credit">
+    <p class="footer-credit" i18n>
       Contornos de las islas: © EuroGeographics para los límites administrativos. Fuente:
       <a href="https://ec.europa.eu/eurostat/web/gisco" target="_blank" rel="noopener">Eurostat GISCO</a>
       (NUTS 2024), simplificados.
@@ -46,22 +46,22 @@
   </footer>
 
   <!-- Phones: the same pages as a tab bar at the bottom of the screen, within reach of the thumb. -->
-  <nav class="tab-bar" aria-label="Páginas">
+  <nav class="tab-bar" aria-label="Páginas" i18n-aria-label>
     <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></svg>
-      <span>Inicio</span>
+      <span i18n>Inicio</span>
     </a>
     <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page" [class.section-active]="inHistorySection()">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16" /><path d="M9 3v4" /><path d="M15 3v4" /></svg>
-      <span>Historial</span>
+      <span i18n>Historial</span>
     </a>
     <a routerLink="/precision-pronostico" routerLinkActive="active" ariaCurrentWhenActive="page">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.8" /></svg>
-      <span>Precisión</span>
+      <span i18n="Bottom tab bar: must be one short word">Precisión</span>
     </a>
     <a routerLink="/metodologia" routerLinkActive="active" ariaCurrentWhenActive="page">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z" /><path d="M12 6v14" /></svg>
-      <span>Metodología</span>
+      <span i18n>Metodología</span>
     </a>
   </nav>
 </div>

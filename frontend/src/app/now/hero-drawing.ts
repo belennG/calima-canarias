@@ -72,8 +72,8 @@ export function dustParticles(count: number, seed: number, width: number, height
       </g>
       <path class="dust-arrow" d="M 1075 325 L 965 325" marker-end="url(#hero-drawing-dust-head)" />
 
-      <text class="label" x="875" y="-48">Alisios</text>
-      <text class="label" x="1080" y="405" text-anchor="end">Calima</text>
+      <text class="label" x="875" y="-48" i18n>Alisios</text>
+      <text class="label" x="1080" y="405" text-anchor="end" i18n>Calima</text>
     </svg>
   `,
   styles: `

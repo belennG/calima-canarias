@@ -1,28 +1,28 @@
 <header class="episode-header">
   @if (summary(); as summary) {
     <p class="eyebrow">
-      Episodio de calima
+      <ng-container i18n>Episodio de calima</ng-container>
       @if (summary.provisional) {
-        <span class="provisional-badge">Provisional</span>
+        <span class="provisional-badge" i18n>Provisional</span>
       }
     </p>
     <h1>{{ summary.dates }}</h1>
     <dl class="facts">
       <div>
-        <dt>Duración</dt>
+        <dt i18n>Duración</dt>
         <dd>{{ summary.duration }}</dd>
       </div>
       <div>
-        <dt>Islas</dt>
+        <dt i18n>Islas</dt>
         <dd>{{ summary.islands }}</dd>
       </div>
       <div>
-        <dt>Pico</dt>
+        <dt i18n>Pico</dt>
         <dd>{{ summary.peak }}</dd>
       </div>
     </dl>
   } @else {
-    <h1>Episodio de calima</h1>
+    <h1 i18n>Episodio de calima</h1>
   }
 </header>
 
@@ -30,11 +30,11 @@
   <div class="map-area">
     <div #mapContainer class="map"></div>
     @if (mapLoading()) {
-      <div class="map-status">Cargando mediciones...</div>
+      <div class="map-status" i18n>Cargando mediciones...</div>
     } @else if (mapLoadError()) {
       <div class="map-status map-status--error" role="alert">
-        <p>No se pudieron cargar las mediciones de este episodio.</p>
-        <button type="button" (click)="retry()">Volver a intentar</button>
+        <p i18n>No se pudieron cargar las mediciones de este episodio.</p>
+        <button type="button" (click)="retry()" i18n>Volver a intentar</button>
       </div>
     }
   </div>

@@ -1,23 +1,23 @@
 <div class="page">
 @if (episodesResource.error()) {
   <div class="load-error" role="alert">
-    <p>No se pudieron cargar los episodios.</p>
-    <button type="button" (click)="episodesResource.reload()">Volver a intentar</button>
+    <p i18n>No se pudieron cargar los episodios.</p>
+    <button type="button" (click)="episodesResource.reload()" i18n>Volver a intentar</button>
   </div>
 } @else if (episodeList() === null) {
-  <p>Cargando episodios...</p>
+  <p i18n>Cargando episodios...</p>
 } @else {
-  <h1>Episodios de calima</h1>
+  <h1 i18n>Episodios de calima</h1>
   <p class="summary">{{ summary() }}</p>
 
   <section class="year-chart-card" aria-labelledby="year-chart-title">
-    <h2 id="year-chart-title">Días con calima por año</h2>
+    <h2 id="year-chart-title" i18n>Días con calima por año</h2>
     <app-year-chart
       [years]="calimaYears()"
       [selectedYear]="selectedYear()"
       (yearSelected)="selectYear($event ?? '')"
     />
-    <p class="chart-note">
+    <p class="chart-note" i18n>
       Días en que al menos una isla estuvo en episodio, todas las islas juntas. Desde 2013 se ve
       la evolución reciente; es poco tiempo para hablar de una tendencia climática, que suele
       medirse en 30 años o más.
@@ -26,9 +26,9 @@
 
   <div class="filters">
     <label>
-      Año
+      <ng-container i18n>Año</ng-container>
       <select (change)="selectYear($any($event.target).value)">
-        <option value="" [selected]="selectedYear() === null">Todos</option>
+        <option value="" [selected]="selectedYear() === null" i18n="Year filter: every year">Todos</option>
         @for (year of availableYears(); track year) {
           <option [value]="year" [selected]="selectedYear() === year">{{ year }}</option>
         }
@@ -36,9 +36,9 @@
     </label>
 
     <label>
-      Isla
+      <ng-container i18n>Isla</ng-container>
       <select (change)="selectIsland($any($event.target).value)">
-        <option value="">Todas</option>
+        <option value="" i18n="Island filter: every island">Todas</option>
         @for (island of availableIslands(); track island) {
           <option [value]="island">{{ formatIsland(island) }}</option>
         }
@@ -47,17 +47,17 @@
   </div>
 
   <div class="legend" aria-hidden="true">
-    <span class="legend-title">Color de cada isla: su pico de PM10</span>
+    <span class="legend-title" i18n>Color de cada isla: su pico de PM10</span>
     <span class="legend-ramp" [style.background]="legendGradient"></span>
     <span class="legend-labels">
       @for (stop of legendStops; track stop.value) {
-        <span>{{ stop.value === 500 ? '500+' : stop.value }}{{ stop.value === 50 ? ' límite UE' : '' }}</span>
+        <span>{{ stop.value === 500 ? '500+' : stop.value }}@if (stop.value === 50) {<ng-container i18n>&ngsp;límite UE</ng-container>}</span>
       }
     </span>
   </div>
 
   @if (hasProvisional()) {
-    <p class="provisional-note">
+    <p class="provisional-note" i18n>
       Los episodios marcados como <strong>provisionales</strong> usan mediciones que la EEA
       todavía no validó. Pueden cambiar cuando se publiquen los datos verificados, en general
       al año siguiente. <a routerLink="/metodologia">Más en Metodología</a>
@@ -65,7 +65,7 @@
   }
 
   @if (cards().length === 0) {
-    <p class="empty">No hay episodios con estos filtros.</p>
+    <p class="empty" i18n>No hay episodios con estos filtros.</p>
   }
 
   <ul class="episode-grid">
@@ -76,7 +76,7 @@
             <span class="dates">{{ card.dates }}</span>
             <span class="card-meta">
               @if (card.provisional) {
-                <span class="provisional-badge">Provisional</span>
+                <span class="provisional-badge" i18n>Provisional</span>
               }
               <span class="duration">{{ card.duration }}</span>
             </span>
@@ -87,16 +87,16 @@
             <span class="times-limit">{{ card.timesEuLimit }}</span>
           </span>
           @if (card.peakIsland) {
-            <span class="peak-island">Pico en {{ card.peakIsland }}</span>
+            <span class="peak-island" i18n>Pico en {{ card.peakIsland }}</span>
           }
-          <span class="see-map">Ver en el mapa →</span>
+          <span class="see-map" i18n>Ver en el mapa →</span>
         </a>
       </li>
     }
   </ul>
 
   @if (remainingCount() > 0) {
-    <button type="button" class="show-more" (click)="showMore()">
+    <button type="button" class="show-more" (click)="showMore()" i18n>
       Mostrar {{ nextBatchSize() }} más (quedan {{ remainingCount() }})
     </button>
   }

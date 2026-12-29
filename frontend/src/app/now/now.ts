@@ -20,6 +20,7 @@ import { API_BASE_URL } from '../config';
 import { formatReadingTime, newestReadingIfOutdated } from './data-freshness';
 import { naturalBreaksThresholds } from './natural-breaks';
 import { HeroDrawing } from './hero-drawing';
+import { CurrentStation, withPopupLabels } from './station-labels';
 
 // Matches CAMS_GRID_DEGREES in backend/src/calima_api/verification/metrics.py - CAMS's
 // own grid spacing, not something this project chose, so it's fine for both sides to
@@ -34,11 +35,6 @@ interface CellMetric {
   pod: number | null;
   far: number | null;
   n: number;
-}
-
-// The part of GET /stations/current this page reads itself; the map layers read the rest.
-interface CurrentStations {
-  features: { properties: { start_utc: string } }[];
 }
 
 // <arcgis-legend> is a custom element, not an Angular component, so TypeScript does not
@@ -81,14 +77,16 @@ export class Now implements AfterViewInit, OnDestroy {
       if (!stationsResponse.ok) {
         throw new Error(`GET /stations/current answered ${stationsResponse.status}`);
       }
-      const stationsBlob = await stationsResponse.blob();
-      const stations: CurrentStations = JSON.parse(await stationsBlob.text());
+      const stations: { features: CurrentStation[] } = await stationsResponse.json();
       const newestOutdated = newestReadingIfOutdated(
         stations.features.map((station) => station.properties.start_utc),
         new Date(),
       );
       this.outdatedSince.set(newestOutdated && formatReadingTime(newestOutdated));
-      this.stationsBlobUrl = URL.createObjectURL(stationsBlob);
+      const labelledStations = { ...stations, features: stations.features.map(withPopupLabels) };
+      this.stationsBlobUrl = URL.createObjectURL(
+        new Blob([JSON.stringify(labelledStations)], { type: 'application/json' }),
+      );
     } catch {
       this.mapLoading.set(false);
       this.mapLoadError.set(true);
@@ -159,14 +157,17 @@ export class Now implements AfterViewInit, OnDestroy {
           { name: 'n', type: 'integer' },
           { name: 'accuracyCategory', type: 'string' },
         ],
-        title: 'Precisión de CAMS por celda (24h)',
+        title: $localize`Precisión de CAMS por celda (24h)`,
         opacity: 0.55,
         popupTemplate: {
-          title: 'Celda CAMS (0.4° · ~44 km)',
+          title: $localize`Celda CAMS (0.4° · ~44 km)`,
           content:
-            '{stationCount} estación/es comparten este pronóstico<br>' +
-            'CAMS acertó el {podPercent}% de los días que superaron 50 µg/m³<br>' +
-            '<span style="font-size:0.85em;color:#666">{n} días comparados</span>',
+            $localize`:Keep {stationCount}:{stationCount} estación/es comparten este pronóstico` +
+            '<br>' +
+            $localize`:Keep {podPercent}:CAMS acertó el {podPercent}% de los días que superaron 50 µg/m³` +
+            '<br><span style="font-size:0.85em;color:#666">' +
+            $localize`:Keep {n}:{n} días comparados` +
+            '</span>',
         },
         // Same cyan as the rest of the design system's accent color, not the PM10 scale
         // - this is about forecast accuracy, a different kind of data than a PM10
@@ -176,17 +177,17 @@ export class Now implements AfterViewInit, OnDestroy {
           uniqueValueInfos: [
             {
               value: 'baja',
-              label: `Baja precisión (≤${Math.round(lowThreshold * 100)}% de los días)`,
+              label: $localize`Baja precisión (≤${Math.round(lowThreshold * 100)}:percent:% de los días)`,
               symbol: categorySymbol('#C7E8ED'),
             },
             {
               value: 'media',
-              label: `Media precisión (${Math.round(lowThreshold * 100)}–${Math.round(highThreshold * 100)}% de los días)`,
+              label: $localize`Media precisión (${Math.round(lowThreshold * 100)}:low:–${Math.round(highThreshold * 100)}:high:% de los días)`,
               symbol: categorySymbol('#67C3CF'),
             },
             {
               value: 'alta',
-              label: `Alta precisión (>${Math.round(highThreshold * 100)}% de los días)`,
+              label: $localize`Alta precisión (>${Math.round(highThreshold * 100)}:percent:% de los días)`,
               symbol: categorySymbol('#0891B2'),
             },
           ],
@@ -201,12 +202,14 @@ export class Now implements AfterViewInit, OnDestroy {
     // docs/decisions.md on the up-to-date feed and its gaps. The value is one hour's
     // reading, and the limits on the legend apply to a day's mean, so the popup says so.
     const popupTemplate = {
-      title: 'Estación de medición {name}',
+      title: $localize`:Keep {name}:Estación de medición {name}`,
       content:
-        'Última medición: {start_utc_label} UTC<br>' +
-        'Valor PM10: {value} µg/m³ ({level})<br>' +
-        '<span style="font-size:0.85em;color:#666">Dato {dataset}. Es el valor de una hora: ' +
-        'los límites de la OMS (45) y la UE (50) se aplican a la media del día.</span>',
+        $localize`:Keep {start_utc_label}:Última medición: {start_utc_label} UTC` +
+        '<br>' +
+        $localize`:Keep {value} and {level_label}:Valor PM10: {value} µg/m³ ({level_label})` +
+        '<br><span style="font-size:0.85em;color:#666">' +
+        $localize`:Keep {dataset}:Dato {dataset}. Es el valor de una hora: los límites de la OMS (45) y la UE (50) se aplican a la media del día.` +
+        '</span>',
     };
 
     // Two layers over the same Blob URL, split by `stale` (docs/decisions.md): a station
@@ -215,7 +218,7 @@ export class Now implements AfterViewInit, OnDestroy {
     const currentLayer = new GeoJSONLayer({
       url: this.stationsBlobUrl,
       definitionExpression: 'stale = 0',
-      title: 'PM10, última lectura (µg/m³)',
+      title: $localize`PM10, última lectura (µg/m³)`,
       popupTemplate,
       renderer: new SimpleRenderer({
         symbol: new SimpleMarkerSymbol({ size: 10, outline: { color: 'white', width: 0.5 } }),
@@ -223,7 +226,7 @@ export class Now implements AfterViewInit, OnDestroy {
           new ColorVariable({
             field: 'value',
             // Without a title the legend falls back to the field name, "value".
-            legendOptions: { title: 'Por estación' },
+            legendOptions: { title: $localize`Por estación` },
             // A different scale from episode detail's, on purpose (docs/decisions.md):
             // the median station-day since 2013 is ~19 µg/m³, and only 10 of 239
             // episodes ever reached 500+. Episode detail's 0/50/150/500 scale would
@@ -232,9 +235,9 @@ export class Now implements AfterViewInit, OnDestroy {
             // to the WHO/EU reference values already in the project (see CLAUDE.md).
             stops: [
               { value: 0, color: '#2E7D32', label: '0 µg/m³' },
-              { value: 20, color: '#9E9D24', label: '20 µg/m³ (mediana histórica)' },
-              { value: 45, color: '#F9A825', label: '45 µg/m³ (guía diaria OMS)' },
-              { value: 50, color: '#D84315', label: '50+ µg/m³ (límite diario UE)' },
+              { value: 20, color: '#9E9D24', label: $localize`20 µg/m³ (mediana histórica)` },
+              { value: 45, color: '#F9A825', label: $localize`45 µg/m³ (guía diaria OMS)` },
+              { value: 50, color: '#D84315', label: $localize`50+ µg/m³ (límite diario UE)` },
             ],
           }),
         ],
@@ -244,7 +247,7 @@ export class Now implements AfterViewInit, OnDestroy {
     const staleLayer = new GeoJSONLayer({
       url: this.stationsBlobUrl,
       definitionExpression: 'stale = 1',
-      title: 'Sin datos recientes (+7 días)',
+      title: $localize`Sin datos recientes (+7 días)`,
       popupTemplate,
       // A hollow circle (same size as the colored dots, no fill) with the "!" as a
       // label centered on top of it - a marker symbol alone can't combine a shape with

@@ -1,7 +1,7 @@
 <div class="legend" aria-hidden="true">
-  <span><i class="swatch"></i>Confirmado</span>
+  <span><i class="swatch"></i><ng-container i18n>Confirmado</ng-container></span>
   @if (hasProvisional()) {
-    <span><i class="swatch provisional"></i>Provisional: datos de la EEA sin validar</span>
+    <span><i class="swatch provisional"></i><ng-container i18n>Provisional: datos de la EEA sin validar</ng-container></span>
   }
 </div>
 
@@ -9,6 +9,7 @@
 <svg
   [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height"
   role="group"
+  i18n-aria-label
   aria-label="Días con calima por año. Cada barra muestra los episodios de ese año."
   [class.has-selection]="selectedYear() !== null"
 >

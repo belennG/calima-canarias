@@ -32,5 +32,5 @@ export function newestReadingIfOutdated(startTimes: readonly string[], now: Date
 export function formatReadingTime(startUtc: string): string {
   const [date, time] = startUtc.split('T');
   const [year, month, day] = date.split('-');
-  return `${day}/${month}/${year}, ${time.slice(0, 5)}`;
+  return $localize`${day}:day:/${month}:month:/${year}:year:, ${time.slice(0, 5)}:time:`;
 }

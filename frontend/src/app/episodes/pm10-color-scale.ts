@@ -9,7 +9,7 @@ export interface Pm10ColorStop {
 
 export const EPISODE_PM10_COLOR_STOPS: readonly Pm10ColorStop[] = [
   { value: 0, color: '#FFF3B0', label: '0 µg/m³' },
-  { value: 50, color: '#FB8C00', label: '50 µg/m³ (límite diario UE)' },
+  { value: 50, color: '#FB8C00', label: $localize`50 µg/m³ (límite diario UE)` },
   { value: 150, color: '#B71C1C', label: '150 µg/m³' },
   { value: 500, color: '#4A148C', label: '500+ µg/m³' },
 ];

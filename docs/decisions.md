@@ -59,6 +59,7 @@ By topic; the entries themselves are in date order.
 - [Pages are lazy-loaded, and the rest preloaded after the first](#2026-12-08--pages-are-lazy-loaded-and-the-rest-preloaded-after-the-first) (2026-12-08)
 - [Loading skeletons, and the footer held at the bottom](#2026-12-13--loading-skeletons-and-the-footer-held-at-the-bottom) (2026-12-13)
 - [The Now page says when the whole network's data is old](#2026-12-27--the-now-page-says-when-the-whole-networks-data-is-old) (2026-12-27)
+- [Translations use Angular's own i18n (`@angular/localize`)](#2026-12-29--translations-use-angulars-own-i18n-angularlocalize) (2026-12-29)
 
 **Operations**
 
@@ -1463,3 +1464,28 @@ to MITECO's air quality index.
   the two causes apart.
 - **Lowering `stale` to 6 hours:** every station would turn into a "!", hiding the last
   known values, and one station's late upload would look like a fault.
+
+## 2026-12-29 — Translations use Angular's own i18n (`@angular/localize`)
+
+**Context:** the site is going to be in Spanish, English and German. Every text was
+written directly in templates and TypeScript, with nothing marking it as translatable.
+
+**Decision:** Angular's official i18n. Texts stay in Spanish where they are, marked with
+`i18n` in templates and `$localize` in TypeScript. `ng extract-i18n` collects them into one
+file to translate, and the build makes one copy of the site per language. This first step
+only marks the texts; the translations and the language selector come next.
+- **No fixed ids on the messages.** Angular derives each id from the Spanish text, so
+  changing a text makes its old translation stop matching, and the build can fail on it,
+  instead of the site showing a translation of something it no longer says.
+- **One and many are separate messages** ("1 día", "3 días"), and so are the date formats:
+  `$localize` has no plural rules, and all three languages only need those two forms.
+- **The API keeps its Spanish level names** (`bajo`, `moderado`...). The Now page turns them
+  into the page's language (`now/station-labels.ts`); the API still decides the level.
+- **Numbers follow the page's language.** One visible effect already: Precisión's table now
+  writes 2,4 instead of 2.4, like the rest of the site.
+
+**Alternatives considered:**
+- **Our own typed dictionaries**, as in María's Astro site: no new dependency and one
+  build, but it is one more thing to maintain next to what Angular already offers.
+- **Transloco:** changes language without reloading, but adds a third-party library and
+  loads the texts at runtime, for a choice a visitor makes once.

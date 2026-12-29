@@ -1,6 +1,6 @@
 <div class="hero">
   <div class="hero-text">
-    <p>
+    <p i18n>
       Alisios es como se conoce a los vientos del noreste que soplan sobre Canarias casi
       todo el año, con aire limpio del Atlántico. Cuando se debilitan y entra aire del este
       o del sureste, llega la calima: polvo del Sahara con partículas (PM10) que pueden
@@ -11,7 +11,7 @@
       midieron las estaciones de Canarias, día por día y estación por estación, para ver
       cuánto aciertan en las islas.
     </p>
-    <p>
+    <p i18n>
       Las mediciones de las últimas horas son datos sin verificar por la EEA — llegan hora
       a hora, pero todavía no han pasado su control de calidad; los datos verificados
       tardan más en publicarse.
@@ -24,7 +24,7 @@
 <!-- Always in the page: screen readers only announce text added to an existing status. -->
 <div role="status">
   @if (outdatedSince(); as since) {
-    <p class="outdated-notice">
+    <p class="outdated-notice" i18n>
       <strong>Sin datos nuevos desde el {{ since }} UTC.</strong>
       El mapa muestra las últimas mediciones recibidas, no la situación actual. Consulta el
       <a href="https://ica.miteco.es" target="_blank" rel="noopener">índice de calidad del aire del MITECO</a>.
@@ -38,10 +38,10 @@
 
   @if (mapLoading()) {
     <div class="map-status skeleton" role="status">
-      <span class="visually-hidden">Cargando mapa…</span>
+      <span class="visually-hidden" i18n>Cargando mapa…</span>
     </div>
   } @else if (mapLoadError()) {
-    <div class="map-status map-status--error">
+    <div class="map-status map-status--error" i18n>
       No se pudo cargar el mapa. Recarga la página para volver a intentarlo.
     </div>
   }

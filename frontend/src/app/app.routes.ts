@@ -12,23 +12,23 @@ export const routes: Routes = [
   {
     path: 'historial',
     loadComponent: () => import('./episodes/episodes-list').then((module) => module.EpisodesList),
-    title: pageTitle('Historial'),
+    title: pageTitle($localize`Historial`),
   },
   {
     path: 'episodio/:id',
     loadComponent: () =>
       import('./episodes/episode-detail/episode-detail').then((module) => module.EpisodeDetail),
-    title: pageTitle('Episodio de calima'),
+    title: pageTitle($localize`Episodio de calima`),
   },
   {
     path: 'precision-pronostico',
     loadComponent: () =>
       import('./forecast-accuracy/forecast-accuracy').then((module) => module.ForecastAccuracy),
-    title: pageTitle('Precisión del pronóstico'),
+    title: pageTitle($localize`Precisión del pronóstico`),
   },
   {
     path: 'metodologia',
     loadComponent: () => import('./methodology/methodology').then((module) => module.Methodology),
-    title: pageTitle('Metodología'),
+    title: pageTitle($localize`Metodología`),
   },
 ];

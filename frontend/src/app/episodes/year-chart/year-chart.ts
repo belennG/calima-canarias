@@ -44,7 +44,7 @@ export class YearChart {
   protected readonly readout = computed(() => {
     const year = this.hoveredYear() ?? this.selectedYear();
     const shown = this.years().find((item) => item.year === year);
-    return shown ? `${shown.year} · ${yearFacts(shown).join(' · ')}` : 'Cada barra muestra los episodios de ese año.';
+    return shown ? `${shown.year} · ${yearFacts(shown).join(' · ')}` : $localize`Cada barra muestra los episodios de ese año.`;
   });
 
   constructor() {

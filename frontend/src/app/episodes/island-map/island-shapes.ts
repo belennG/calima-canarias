@@ -22,13 +22,13 @@ export function islandShapes(islands: readonly string[], islandPeaks: Readonly<R
     const peak = islandPeaks[island];
     const affected = islands.includes(island);
     let fill = UNAFFECTED_FILL;
-    let title = `${name}: sin episodio`;
+    let title = $localize`${name}:island:: sin episodio`;
     if (affected && peak !== undefined) {
       fill = pm10Color(peak);
-      title = `${name}: pico de ${formatNumber(peak)} µg/m³`;
+      title = $localize`${name}:island:: pico de ${formatNumber(peak)}:peak: µg/m³`;
     } else if (affected) {
       fill = LIMIT_COLOR;
-      title = `${name}: por encima del límite de la UE`;
+      title = $localize`${name}:island:: por encima del límite de la UE`;
     }
     return { island, path: ISLAND_OUTLINES[island], fill, affected, title };
   });
@@ -44,6 +44,6 @@ export function describeIslandMap(islands: readonly string[], islandPeaks: Reado
       ? ISLAND_NAMES[island]
       : `${ISLAND_NAMES[island]} ${formatNumber(islandPeaks[island])} µg/m³`,
   );
-  const intro = reached.length === 1 ? 'Isla con calima' : 'Islas con calima';
+  const intro = reached.length === 1 ? $localize`Isla con calima` : $localize`Islas con calima`;
   return `${intro}: ${parts.join(', ')}.`;
 }

@@ -87,9 +87,9 @@ export class EpisodesList {
     const count = this.filteredEpisodes().length;
     const total = this.episodeList()?.episodes.length ?? 0;
     const year = this.selectedYear();
-    const noun = count === 1 ? 'episodio' : 'episodios';
-    const when = year === null ? 'desde 2013' : `en ${year}`;
-    return count === total ? `${count} ${noun} ${when}` : `${count} ${noun} ${when} · ${total} en total`;
+    const episodes = count === 1 ? $localize`1 episodio` : $localize`${count}:episodes: episodios`;
+    const when = year === null ? $localize`desde 2013` : $localize`en ${year}:year:`;
+    return count === total ? `${episodes} ${when}` : `${episodes} ${when} · ${$localize`${total}:total: en total`}`;
   });
 
   protected selectYear(value: string): void {

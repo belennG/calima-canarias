@@ -1,23 +1,23 @@
 <div class="page">
-  <h1>Precisión del pronóstico</h1>
+  <h1 i18n>Precisión del pronóstico</h1>
 
   <div class="card">
   <div class="intro">
-    <p>
+    <p i18n>
       Cuánto se acercó CAMS a lo que las estaciones midieron de verdad, por lead time
       (24/48/72 h) y por año — para que una mejora o un retroceso del modelo se note.
     </p>
     <dl>
-      <dt>Bias</dt>
-      <dd>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
-      <dt>MAE</dt>
-      <dd>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
-      <dt>POD</dt>
-      <dd>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
-      <dt>FAR</dt>
-      <dd>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
-      <dt>Comparaciones (estación/día)</dt>
-      <dd>
+      <dt i18n>Bias</dt>
+      <dd i18n>Promedio de (pronóstico − observado). Negativo = CAMS subestima; positivo = sobreestima.</dd>
+      <dt i18n>MAE</dt>
+      <dd i18n>Error absoluto medio: el tamaño típico del error, sin importar la dirección.</dd>
+      <dt i18n>POD</dt>
+      <dd i18n>De los días que de verdad superaron 50 µg/m³, qué fracción CAMS predijo.</dd>
+      <dt i18n>FAR</dt>
+      <dd i18n>De los días que CAMS predijo como episodio, qué fracción no pasó en realidad.</dd>
+      <dt i18n>Comparaciones (estación/día)</dt>
+      <dd i18n>
         Cuántos pares estación-día tienen forecast y observación ese año, sumado sobre
         todas las estaciones — no son días del año, son días multiplicados por estación.
       </dd>
@@ -25,7 +25,7 @@
   </div>
 
   <div class="lead-time-selector">
-    <span>Mostrar lead time:</span>
+    <span i18n>Mostrar lead time:</span>
     @for (leadTime of leadTimes; track leadTime) {
       <button
         type="button"
@@ -40,22 +40,22 @@
   <!-- Only the table itself waits on the API - the text above is static. -->
   @if (metricsResource.error()) {
     <div class="load-error" role="alert">
-      <p>No se pudo cargar la tabla.</p>
-      <button type="button" (click)="metricsResource.reload()">Volver a intentar</button>
+      <p i18n>No se pudo cargar la tabla.</p>
+      <button type="button" (click)="metricsResource.reload()" i18n>Volver a intentar</button>
     </div>
   } @else if (metricList() === null) {
-    <p>Cargando tabla...</p>
+    <p i18n>Cargando tabla...</p>
   } @else {
     <div class="table-scroll">
   <table>
       <thead>
         <tr>
-          <th>Año</th>
-          <th>Bias (µg/m³)</th>
-          <th>MAE (µg/m³)</th>
-          <th>POD</th>
-          <th>FAR</th>
-          <th>Comparaciones (estación/día)</th>
+          <th i18n>Año</th>
+          <th i18n>Bias (µg/m³)</th>
+          <th i18n>MAE (µg/m³)</th>
+          <th i18n>POD</th>
+          <th i18n>FAR</th>
+          <th i18n>Comparaciones (estación/día)</th>
         </tr>
       </thead>
       <tbody>
@@ -64,7 +64,7 @@
             <td>
               {{ metric.year }}
               @if (isCurrentYear(metric.year)) {
-                <span class="year-badge">año en curso</span>
+                <span class="year-badge" i18n>año en curso</span>
               }
             </td>
             <td>{{ metric.bias | number: '1.0-1' }}</td>
@@ -78,7 +78,7 @@
     </table>
   </div>
 
-    <p class="note">
+    <p i18n class="note">
       El lead time de 72 h se calcula con menos datos que 24 h/48 h (una sola lectura de
       3 horas por día en vez de 8) — sus números son más ruidosos, no un error. Ver
       <a href="https://github.com/belennG/calima-canarias/blob/main/docs/decisions.md" target="_blank" rel="noopener">docs/decisions.md</a>

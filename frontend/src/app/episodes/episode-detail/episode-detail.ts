@@ -119,7 +119,7 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
   private async showMap(): Promise<void> {
     const measurementsLayer = new GeoJSONLayer({
       url: `${API_BASE_URL}/api/v1/episodes/${this.episodeId}/measurements`,
-      title: 'PM10 medio diario (µg/m³)',
+      title: $localize`PM10 medio diario (µg/m³)`,
       timeInfo: {
         startField: 'day',
         interval: new TimeInterval({ value: 1, unit: 'days' }),
@@ -130,7 +130,7 @@ export class EpisodeDetail implements AfterViewInit, OnDestroy {
           new ColorVariable({
             field: 'value',
             // Without a title the legend falls back to the field name, "value".
-            legendOptions: { title: 'Media diaria por estación' },
+            legendOptions: { title: $localize`Media diaria por estación` },
             // PM10 in µg/m³: clear air, the EU daily limit, and two levels of extreme episode.
             // Shared with the Historial cards (pm10-color-scale.ts).
             stops: EPISODE_PM10_COLOR_STOPS.map((stop) => ({ ...stop })),

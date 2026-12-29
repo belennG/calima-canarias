@@ -31,6 +31,22 @@ npm run build    # production build into dist/
 The build fails if the initial bundle passes 4 MB (`angular.json` budgets). Each page is
 lazy-loaded so the map code stays out of it (see `docs/decisions.md`).
 
+## Texts
+
+Texts are written in Spanish and marked for translation, so a new one needs `i18n` on its
+element in a template, or `$localize` in TypeScript:
+
+```html
+<h1 i18n>Metodología</h1>
+<nav aria-label="Páginas" i18n-aria-label>
+```
+```ts
+$localize`${days}:days: días`
+```
+
+`npx ng extract-i18n --output-path <folder>` lists every marked text. The site is only in
+Spanish for now (see `docs/decisions.md`, 2026-12-29).
+
 ## Layout
 
 ```

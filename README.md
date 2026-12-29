@@ -3,7 +3,7 @@
 [![CI](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/ci.yml)
 [![Uptime](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml/badge.svg)](https://github.com/belennG/calima-canarias/actions/workflows/uptime.yml)
 
-**Live site: [alisios-canarios.netlify.app](https://alisios-canarios.netlify.app/)** (in Spanish)
+**Live site: [alisios-canarios.netlify.app](https://alisios-canarios.netlify.app/)** (in Spanish, English and German)
 · Built by María Belén Gatti ([LinkedIn](https://www.linkedin.com/in/maria-belen-gatti/))
 
 Saharan dust (calima) in the Canary Islands: a catalogue of every episode since 2013,

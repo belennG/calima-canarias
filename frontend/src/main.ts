@@ -2,6 +2,8 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import * as Sentry from '@sentry/angular';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
+import { readSavedLanguage, savedLanguagePath } from './app/language-selector/languages';
+import { hasEveryLanguage, LOCALE } from './app/locale';
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from './app/environment';
 
 // Before the app starts, so errors during startup are reported too. Errors only: no
@@ -14,5 +16,13 @@ Sentry.init({
   dataCollection: { userInfo: false },
 });
 
-bootstrapApplication(App, appConfig)
-  .catch((err) => console.error(err));
+// Someone who chose English or German before goes to that copy, on the same page.
+const { pathname, search, hash } = window.location;
+const otherLanguage = hasEveryLanguage()
+  ? savedLanguagePath(LOCALE, readSavedLanguage(), pathname + search + hash)
+  : null;
+if (otherLanguage) {
+  window.location.replace(otherLanguage);
+} else {
+  bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+}

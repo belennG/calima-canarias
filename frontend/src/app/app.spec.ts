@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -60,6 +61,15 @@ describe('App', () => {
 
     expect(fixture.nativeElement.querySelector('.page-skeleton')).toBeNull();
     expect(fixture.nativeElement.querySelector('main').textContent).toContain('Página');
+  });
+
+  it('knows the page being opened before the router has finished loading it', () => {
+    TestBed.inject(Location).go('/historial');
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.top-nav a.section-active')?.textContent).toContain('Historial');
   });
 
   it('removes the skeleton when the first page fails to download, instead of loading forever', async () => {

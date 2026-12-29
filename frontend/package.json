@@ -8,6 +8,8 @@
     "start": "ng serve",
     "prebuild": "npm run generate-environment",
     "build": "ng build",
+    "postbuild": "node scripts/localize-index.js",
+    "preview": "node scripts/preview.js",
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run generate-environment",
     "test": "ng test"

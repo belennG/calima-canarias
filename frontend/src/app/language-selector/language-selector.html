@@ -1,0 +1,63 @@
+<ng-template #flag let-code>
+  <svg class="flag" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    @switch (code) {
+      @case ('es') {
+        <rect width="20" height="20" fill="#c60b1e" />
+        <rect y="5" width="20" height="10" fill="#ffc400" />
+      }
+      @case ('en') {
+        <rect width="20" height="20" fill="#f4f1e8" />
+        <rect x="8" width="4" height="20" fill="#c8102e" />
+        <rect y="8" width="20" height="4" fill="#c8102e" />
+      }
+      @case ('de') {
+        <rect width="20" height="20" fill="#1a1a1a" />
+        <rect y="6.67" width="20" height="6.67" fill="#dd0000" />
+        <rect y="13.33" width="20" height="6.67" fill="#ffce00" />
+      }
+    }
+  </svg>
+</ng-template>
+
+<details #details>
+  <summary i18n-aria-label aria-label="Idioma: {{ current.label }}">
+    <ng-container
+      [ngTemplateOutlet]="flag"
+      [ngTemplateOutletContext]="{ $implicit: current.code }"
+    />
+    <span class="code">{{ current.code }}</span>
+    <svg
+      class="caret"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </summary>
+  <ul>
+    @for (option of options(); track option.code) {
+      <li>
+        <a
+          [href]="option.href"
+          [attr.hreflang]="option.code"
+          [attr.lang]="option.code"
+          [attr.aria-current]="option.code === current.code ? 'true' : null"
+          (click)="remember(option.code)"
+        >
+          <ng-container
+            [ngTemplateOutlet]="flag"
+            [ngTemplateOutletContext]="{ $implicit: option.code }"
+          />
+          {{ option.label }}
+        </a>
+      </li>
+    }
+  </ul>
+</details>

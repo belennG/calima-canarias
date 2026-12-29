@@ -18,7 +18,20 @@
       "sourceRoot": "src",
       "prefix": "app",
       "i18n": {
-        "sourceLocale": "es"
+        "sourceLocale": {
+          "code": "es",
+          "subPath": ""
+        },
+        "locales": {
+          "en": {
+            "translation": "src/locale/en.json",
+            "subPath": "en"
+          },
+          "de": {
+            "translation": "src/locale/de.json",
+            "subPath": "de"
+          }
+        }
       },
       "architect": {
         "build": {
@@ -45,6 +58,8 @@
           },
           "configurations": {
             "production": {
+              "localize": true,
+              "i18nMissingTranslation": "error",
               "budgets": [
                 {
                   "type": "initial",

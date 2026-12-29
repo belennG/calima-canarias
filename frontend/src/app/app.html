@@ -9,6 +9,10 @@
         <a routerLink="/precision-pronostico" routerLinkActive="active" ariaCurrentWhenActive="page" i18n>Precisión del pronóstico</a>
         <a routerLink="/metodologia" routerLinkActive="active" ariaCurrentWhenActive="page" i18n>Metodología</a>
       </nav>
+      <!-- Only in builds with every language: `ng serve` has no /en or /de to go to. -->
+      @if (hasOtherLanguages) {
+        <app-language-selector class="language-selector" [path]="currentUrl()" />
+      }
     </div>
   </header>
 

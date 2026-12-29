@@ -1,11 +1,13 @@
+import { Location } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, take } from 'rxjs';
+import { LanguageSelector } from './language-selector/language-selector';
 import { isHistorySection } from './navigation';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LanguageSelector],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
@@ -13,12 +15,16 @@ import { isHistorySection } from './navigation';
 export class App {
   private readonly router = inject(Router);
 
-  private readonly currentUrl = toSignal(
+  protected readonly hasOtherLanguages = $localize.locale !== undefined;
+
+  protected readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       map((event) => event.urlAfterRedirects),
     ),
-    { initialValue: this.router.url },
+    // Not router.url, which says '/' until the first page has loaded: the language selector
+    // is already on screen by then, and must link to the page being opened.
+    { initialValue: inject(Location).path(true) || '/' },
   );
 
   // Marks Historial in both navs on an episode's page too (see navigation.ts). A class of

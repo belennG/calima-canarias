@@ -3,6 +3,12 @@
 // The tab bar's own height on phones, not counting the device's bottom safe area.
 $tab-bar-height: 64px;
 
+// The header fits the tagline from this width up, in the longest language (German).
+$tagline-min-viewport: 1080px;
+
+// Below this width, down to the phone layout, the header's items sit closer together.
+$roomy-header-min-viewport: 768px;
+
 #app {
   font-family: var(--font-sans);
   // A column at least as tall as the screen, where the page grows to fill the space: the
@@ -118,6 +124,10 @@ $tab-bar-height: 64px;
   min-height: 56px;
   padding: 0 1rem;
   border-bottom: 1px solid var(--color-border);
+
+  @media (max-width: $roomy-header-min-viewport - 1px) {
+    gap: 1rem;
+  }
 }
 
 .brand {
@@ -131,8 +141,9 @@ $tab-bar-height: 64px;
   font-weight: 400;
   color: var(--color-text-muted);
 
-  // On a phone the name alone fits the header; the tagline would wrap it.
-  @include phone {
+  // On phones and tablets the tagline would push the navigation or the language selector
+  // out of the header.
+  @media (max-width: $tagline-min-viewport - 1px) {
     display: none;
   }
 }
@@ -140,6 +151,11 @@ $tab-bar-height: 64px;
 .top-nav {
   display: flex;
   gap: 1.5rem;
+
+  @media (max-width: $roomy-header-min-viewport - 1px) {
+    gap: 0.9rem;
+    font-size: 0.9rem;
+  }
 
   // Phones navigate with the tab bar instead.
   @include phone {
@@ -161,6 +177,10 @@ $tab-bar-height: 64px;
       border-bottom-color: var(--color-primary);
     }
   }
+}
+
+.language-selector {
+  margin-left: auto;
 }
 
 .tab-bar {
